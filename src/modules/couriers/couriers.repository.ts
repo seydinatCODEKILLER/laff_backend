@@ -1,0 +1,84 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+
+const company = { select: { id: true, name: true, phone: true } } as const;
+
+@Injectable()
+export class CouriersRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findByUserId(userId: string) {
+    return this.prisma.courier.findUnique({
+      where: { userId },
+      include: { company },
+    });
+  }
+
+  create(data: Prisma.CourierUncheckedCreateInput) {
+    return this.prisma.courier.create({ data });
+  }
+
+  update(id: string, data: Prisma.CourierUpdateInput) {
+    return this.prisma.courier.update({ where: { id }, data });
+  }
+
+  findByCompany(companyId: string) {
+    return this.prisma.courier.findMany({
+      where: { companyId },
+      select: {
+        id: true,
+        vehicleType: true,
+        isAvailable: true,
+        status: true,
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            phone: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+  }
+
+  removeFromCompany(id: string, companyId: string) {
+    return this.prisma.courier.update({
+      where: { id, companyId },
+      data: { companyId: null, isAvailable: false },
+    });
+  }
+
+  findInvitations(courierId: string) {
+    return this.prisma.companyInvitation.findMany({
+      where: { courierId },
+      select: { createdAt: true, company },
+    });
+  }
+
+  invite(companyId: string, courierId: string) {
+    return this.prisma.companyInvitation.create({
+      data: { companyId, courierId },
+    });
+  }
+
+  deleteInvitation(companyId: string, courierId: string) {
+    return this.prisma.companyInvitation.delete({
+      where: { companyId_courierId: { companyId, courierId } },
+    });
+  }
+
+  acceptInvitation(companyId: string, courierId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.companyInvitation.delete({
+        where: { companyId_courierId: { companyId, courierId } },
+      });
+      await tx.courier.update({
+        where: { id: courierId, companyId: null },
+        data: { companyId },
+      });
+      await tx.companyInvitation.deleteMany({ where: { courierId } });
+    });
+  }
+}

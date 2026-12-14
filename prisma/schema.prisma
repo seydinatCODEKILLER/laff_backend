@@ -95,6 +95,7 @@ model DeliveryCompany {
   managerId    String
   manager      User               @relation(fields: [managerId], references: [id])
   couriers     Courier[]
+  invitations  CompanyInvitation[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 }
@@ -109,6 +110,7 @@ model Courier {
   isAvailable Boolean            @default(false)
   status      VerificationStatus @default(PENDING)
   createdAt   DateTime           @default(now())
+  invitations CompanyInvitation[]
   updatedAt   DateTime           @updatedAt
 }
 
@@ -120,4 +122,14 @@ model RefreshToken {
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now())
+}
+
+model CompanyInvitation {
+  companyId String
+  courierId String
+  company   DeliveryCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  courier   Courier         @relation(fields: [courierId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@id([companyId, courierId])
 }

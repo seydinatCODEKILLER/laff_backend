@@ -8,6 +8,8 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard, RolesGuard } from './modules/auth/guards/auth.guards.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { ShopsModule } from './modules/shops/shops.module.js';
+import { CouriersModule } from './modules/couriers/couriers.module.js';
+import { CompaniesModule } from './modules/companies/companies.module.js';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { ShopsModule } from './modules/shops/shops.module.js';
     UsersModule,
     AuthModule,
     ShopsModule,
+    CouriersModule,
+    CompaniesModule,
   ],
   controllers: [],
   providers: [
