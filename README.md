@@ -88,6 +88,28 @@ Flux : **contrôleur → service → repository → Prisma**.
 - On vérifie le rôle et aussi la propriété de la ressource.
 - `passwordHash` et les identifiants internes ne sont jamais renvoyés.
 
+## Format des réponses
+
+Succès (`meta` uniquement pour les listes paginées) :
+
+```json
+{ "success": true, "statusCode": 200, "data": {}, "meta": {} }
+```
+
+Erreur (`details` uniquement pour les erreurs de validation) :
+
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "error": { "code": "BAD_REQUEST", "message": "Données invalides", "details": [] },
+  "path": "/api/v1/auth/register",
+  "timestamp": "2026-12-14T18:51:00.000Z"
+}
+```
+
+Les réponses `204` n'ont pas de corps.
+
 ## Sécurité
 
 - Toutes les routes sont protégées par défaut ; `@Public()` ouvre une route.
@@ -102,13 +124,19 @@ Flux : **contrôleur → service → repository → Prisma**.
 | Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`, `GET /auth/me` |
 | Profil | `PATCH /users/me`, `PUT /users/me/avatar` |
 | Boutiques | `/shops`, `/shops/:shopId`, `/logo`, `/members`, `/pickup-points` |
+| Livreurs | `/couriers/me`, `/couriers/me/invitations`, `/couriers/me/company` |
+| Entreprises | `/companies`, `/companies/:companyId`, `/logo`, `/invitations`, `/couriers` |
+
+Une entreprise invite un livreur ; le rattachement n'a lieu que s'il accepte.
 
 ## Avancement
 
 - [x] Configuration de base
 - [x] Authentification et rôles
 - [x] Profil et avatar
-- [ ] Partenaires : boutiques (en cours), livreurs, entreprises
+- [x] Format de réponse commun
+- [x] Partenaires : boutiques
+- [x] Partenaires : livreurs, entreprises
 - [ ] Vérification des partenaires
 - [ ] Zones et tarification
 - [ ] Livraisons

@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard, RolesGuard } from './modules/auth/guards/auth.guards.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { ShopsModule } from './modules/shops/shops.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { UsersModule } from './modules/users/users.module.js';
     PrismaModule,
     UsersModule,
     AuthModule,
+    ShopsModule,
   ],
   controllers: [],
   providers: [
