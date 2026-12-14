@@ -22,6 +22,18 @@ class EnvironmentVariables {
   @IsString()
   @MinLength(32)
   JWT_ACCESS_SECRET: string;
+
+  @IsString()
+  @IsNotEmpty()
+  CLOUDINARY_CLOUD_NAME: string;
+
+  @IsString()
+  @IsNotEmpty()
+  CLOUDINARY_API_KEY: string;
+
+  @IsString()
+  @IsNotEmpty()
+  CLOUDINARY_API_SECRET: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

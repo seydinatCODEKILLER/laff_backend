@@ -17,7 +17,15 @@ export class UsersRepository {
   findProfile(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      omit: { passwordHash: true },
+      omit: { passwordHash: true, avatarPublicId: true },
+    });
+  }
+
+  update(id: string, data: Prisma.UserUpdateInput) {
+    return this.prisma.user.update({
+      where: { id },
+      data,
+      omit: { passwordHash: true, avatarPublicId: true },
     });
   }
 
