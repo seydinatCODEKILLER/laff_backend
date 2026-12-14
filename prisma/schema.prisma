@@ -15,15 +15,98 @@ enum Role {
   ADMIN
 }
 
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum VehicleType {
+  BICYCLE
+  MOTORBIKE
+  CAR
+  VAN
+  TRUCK
+}
+
 model User {
-  id           String   @id @default(uuid())
-  phone        String   @unique
-  email        String?  @unique
-  passwordHash String
-  firstName    String
-  lastName     String
-  role         Role     @default(CLIENT)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(uuid())
+  phone          String   @unique
+  email          String?  @unique
+  passwordHash   String
+  firstName      String
+  lastName       String
+  role           Role     @default(CLIENT)
+  avatarUrl      String?
+  avatarPublicId String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ownedShops       Shop[]
+  shopMemberships  ShopMember[]
+  courier          Courier?
+  managedCompanies DeliveryCompany[]
+}
+
+model Shop {
+  id           String             @id @default(uuid())
+  name         String
+  phone        String
+  logoUrl      String?
+  logoPublicId String?
+  status       VerificationStatus @default(PENDING)
+  ownerId      String
+  owner        User               @relation(fields: [ownerId], references: [id])
+  members      ShopMember[]
+  pickupPoints PickupPoint[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model ShopMember {
+  shopId String
+  userId String
+  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, userId])
+}
+
+model PickupPoint {
+  id        String @id @default(uuid())
+  label     String
+  address   String
+  latitude  Float?
+  longitude Float?
+  shopId    String
+  shop      Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+}
+
+model DeliveryCompany {
+  id           String             @id @default(uuid())
+  name         String
+  phone        String
+  logoUrl      String?
+  logoPublicId String?
+  status       VerificationStatus @default(PENDING)
+  managerId    String
+  manager      User               @relation(fields: [managerId], references: [id])
+  couriers     Courier[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model Courier {
+  id          String             @id @default(uuid())
+  userId      String             @unique
+  user        User               @relation(fields: [userId], references: [id])
+  companyId   String?
+  company     DeliveryCompany?   @relation(fields: [companyId], references: [id])
+  vehicleType VehicleType
+  isAvailable Boolean            @default(false)
+  status      VerificationStatus @default(PENDING)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 }
