@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17
+    container_name: laff-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: laff
+      POSTGRES_DB: laff
+    ports:
+      - "5433:5432"
+    volumes:
+      - laff-data:/var/lib/postgresql/data
+
+volumes:
+  laff-data:
