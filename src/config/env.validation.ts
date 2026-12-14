@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsString,
   IsUrl,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -17,6 +18,10 @@ class EnvironmentVariables {
 
   @IsUrl({ require_tld: false })
   FRONTEND_URL: string;
+
+  @IsString()
+  @MinLength(32)
+  JWT_ACCESS_SECRET: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

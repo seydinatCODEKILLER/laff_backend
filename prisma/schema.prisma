@@ -45,6 +45,7 @@ model User {
   updatedAt      DateTime @updatedAt
 
   ownedShops       Shop[]
+  refreshTokens    RefreshToken[]
   shopMemberships  ShopMember[]
   courier          Courier?
   managedCompanies DeliveryCompany[]
@@ -109,4 +110,14 @@ model Courier {
   status      VerificationStatus @default(PENDING)
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
 }
