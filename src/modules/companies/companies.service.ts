@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -65,6 +66,9 @@ export class CompaniesService {
 
   async removeCourier(id: string, managerId: string, courierId: string) {
     await this.getManaged(id, managerId);
+    if ((await this.couriers.countActiveMissions(courierId)) > 0) {
+      throw new ConflictException('Ce livreur a des missions en cours');
+    }
     await this.couriers.removeFromCompany(courierId, id);
   }
 

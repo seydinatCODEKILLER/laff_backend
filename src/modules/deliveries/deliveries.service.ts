@@ -30,10 +30,25 @@ export class DeliveriesService {
     private readonly pricing: PricingService,
   ) {}
 
-  async create(shopId: string, userId: string, dto: CreateDeliveryDto) {
+  async create(
+    shopId: string,
+    userId: string,
+    dto: CreateDeliveryDto,
+    idempotencyKey?: string,
+  ) {
+    if (idempotencyKey) {
+      const existing = await this.deliveries.findByKey(shopId, idempotencyKey);
+      if (existing) throw new ConflictException('Livraison déjà existante');
+    }
+
     const shop = await this.getShop(shopId, userId);
     if (shop.status !== 'APPROVED')
       throw new ForbiddenException('Boutique non validée');
+
+    if (idempotencyKey) {
+      const existing = await this.deliveries.findByKey(shopId, idempotencyKey);
+      if (existing) return existing;
+    }
 
     const point = await this.points.findOne(dto.pickupPointId, shopId);
     if (!point?.zoneId)
@@ -65,6 +80,9 @@ export class DeliveriesService {
       slot: economy ? slot : null,
       price: economy ? quote.economy : quote.standard,
       deliveryCode: String(randomInt(10_000)).padStart(4, '0'),
+      idempotencyKey,
+      pickupLatitude: point.latitude,
+      pickupLongitude: point.longitude,
     });
   }
 

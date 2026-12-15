@@ -162,4 +162,10 @@ export class DeliveriesRepository {
       }),
     ]);
   }
+
+  findByKey(shopId: string, idempotencyKey: string) {
+    return this.prisma.delivery.findFirst({
+      where: { shopId, idempotencyKey },
+    });
+  }
 }

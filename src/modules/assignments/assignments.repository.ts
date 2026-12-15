@@ -16,13 +16,18 @@ export class AssignmentsRepository {
 
   findOnePending(where: Prisma.MissionProposalWhereInput) {
     return this.prisma.missionProposal.findFirst({
-      where: { ...where, status: 'PENDING' },
+      where: { ...where, status: 'PENDING', expiresAt: { gt: new Date() } },
     });
   }
 
   findPending(where: Prisma.MissionProposalWhereInput) {
     return this.prisma.missionProposal.findMany({
-      where: { ...where, status: 'PENDING', delivery: { status: 'CONFIRMED' } },
+      where: {
+        ...where,
+        status: 'PENDING',
+        expiresAt: { gt: new Date() },
+        delivery: { status: 'CONFIRMED' },
+      },
       select: {
         id: true,
         createdAt: true,
@@ -53,7 +58,7 @@ export class AssignmentsRepository {
   accept(id: string, deliveryId: string, courierId: string, userId: string) {
     return this.prisma.$transaction(async (tx) => {
       await tx.missionProposal.update({
-        where: { id, status: 'PENDING' },
+        where: { id, status: 'PENDING', expiresAt: { gt: new Date() } },
         data: { status: 'ACCEPTED', respondedAt: new Date() },
       });
       await this.deliveries.assign(tx, deliveryId, courierId, userId);

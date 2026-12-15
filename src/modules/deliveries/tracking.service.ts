@@ -66,6 +66,7 @@ export class TrackingService {
       );
       extra.payeeCompanyId = courier.companyId;
     }
+    if (to === 'PICKED_UP') extra.pickedUpAt = new Date();
     return this.deliveries.changeStatus(
       id,
       delivery.status,
@@ -84,6 +85,23 @@ export class TrackingService {
   ) {
     const delivery = await this.findDetails(id);
     this.checkTransition(delivery.status, to);
+
+    const pickedUp = delivery.pickedUpAt !== null;
+    if (to === 'ASSIGNED' && delivery.status !== 'INCIDENT') {
+      throw new ConflictException('Utilisez la proposition de mission');
+    }
+    if (delivery.status === 'INCIDENT') {
+      if (to === 'IN_TRANSIT' && !pickedUp) {
+        throw new ConflictException(
+          "Le colis n'a pas été collecté : reprenez à « attribuée » ou réattribuez",
+        );
+      }
+      if ((to === 'ASSIGNED' || to === 'CONFIRMED') && pickedUp) {
+        throw new ConflictException(
+          'Le colis est déjà chez le livreur : reprenez le transport ou annulez',
+        );
+      }
+    }
     const extra = to === 'IN_TRANSIT' ? { codeAttempts: 0 } : {};
     return this.deliveries.changeStatus(
       id,

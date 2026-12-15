@@ -16,6 +16,7 @@ const COURIER = [
 ];
 const ADMIN = [
   DeliveryStatus.IN_TRANSIT,
+  DeliveryStatus.ASSIGNED,
   DeliveryStatus.CONFIRMED,
   DeliveryStatus.CANCELLED,
 ];

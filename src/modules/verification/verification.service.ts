@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -103,6 +104,15 @@ export class VerificationService {
     adminId: string,
     dto: ReviewDto,
   ) {
+    if (
+      targetType === 'COURIER' &&
+      dto.status !== 'APPROVED' &&
+      (await this.couriers.countActiveMissions(targetId)) > 0
+    ) {
+      throw new ConflictException(
+        "Réattribuez d'abord les missions en cours de ce livreur",
+      );
+    }
     if (dto.status === 'APPROVED') {
       const documents = await this.verification.findDocuments(
         targetType,

@@ -3,6 +3,7 @@ import { Prisma, VerificationStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const company = { select: { id: true, name: true, phone: true } } as const;
+const ACTIVE = ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'INCIDENT'] as const;
 
 @Injectable()
 export class CouriersRepository {
@@ -90,9 +91,12 @@ export class CouriersRepository {
       },
     });
   }
-
+  
   findById(id: string) {
-    return this.prisma.courier.findUnique({ where: { id } });
+    return this.prisma.courier.findUnique({
+      where: { id },
+      include: { zones: { select: { id: true } } },
+    });
   }
 
   findEligible(zoneId: string) {
@@ -106,5 +110,17 @@ export class CouriersRepository {
         user: { select: { firstName: true, lastName: true, phone: true } },
       },
     });
+  }
+
+  async countActiveMissions(id: string) {
+    const courier = await this.prisma.courier.findUnique({
+      where: { id },
+      select: {
+        _count: {
+          select: { deliveries: { where: { status: { in: [...ACTIVE] } } } },
+        },
+      },
+    });
+    return courier?._count.deliveries ?? 0;
   }
 }

@@ -54,4 +54,25 @@ describe('TrackingService', () => {
     await deliver({ code: '1234', cashCollected: true });
     expect(deliveries.changeStatus).toHaveBeenCalled();
   });
+
+  it("refuse une reprise en transit si le colis n'a pas été collecté", async () => {
+    deliveries.findDetails.mockResolvedValue({
+      ...delivery,
+      status: 'INCIDENT',
+      pickedUpAt: null,
+    });
+    await expect(
+      service.adminUpdate('a1', 'd1', 'IN_TRANSIT', 'ok'),
+    ).rejects.toThrow('collecté');
+  });
+
+  it("refuse que l'administrateur attribue hors incident", async () => {
+    deliveries.findDetails.mockResolvedValue({
+      ...delivery,
+      status: 'CONFIRMED',
+    });
+    await expect(
+      service.adminUpdate('a1', 'd1', 'ASSIGNED', 'ok'),
+    ).rejects.toThrow('proposition');
+  });
 });

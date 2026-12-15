@@ -2,13 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import {
   CurrentUser,
   Roles,
@@ -28,12 +29,18 @@ export class DeliveriesController {
   constructor(private readonly deliveries: DeliveriesService) {}
 
   @Post()
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: 'UUID unique par formulaire',
+  })
   create(
     @Param('shopId', ParseUUIDPipe) shopId: string,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateDeliveryDto,
+    @Headers('idempotency-key') key?: string,
   ) {
-    return this.deliveries.create(shopId, user.id, dto);
+    return this.deliveries.create(shopId, user.id, dto, key);
   }
 
   @Get()

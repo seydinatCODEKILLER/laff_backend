@@ -14,7 +14,8 @@ export class CompaniesRepository {
 
   findManaged(id: string, managerId: string) {
     return this.prisma.deliveryCompany.findFirst({
-      where: { id, managerId, include: { zones: true } },
+      where: { id, managerId },
+      include: { zones: true },
     });
   }
 
@@ -27,11 +28,17 @@ export class CompaniesRepository {
   }
 
   findByStatus(status: VerificationStatus) {
-    return this.prisma.shop.findMany({ where: { status }, omit });
+    return this.prisma.deliveryCompany.findMany({
+      where: { status },
+      omit,
+    });
   }
 
   findById(id: string) {
-    return this.prisma.deliveryCompany.findUnique({ where: { id } });
+    return this.prisma.deliveryCompany.findUnique({
+      where: { id },
+      include: { zones: { select: { id: true } } },
+    });
   }
 
   findEligible(zoneId: string) {

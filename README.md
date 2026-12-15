@@ -123,6 +123,32 @@ Flux : **contrôleur → service → repository → Prisma**.
 
 `meta` : listes paginées. `details` : erreurs de validation. Les réponses `204` n'ont pas de corps.
 
+## Notifications par e-mail
+
+Les services n'envoient pas d'e-mail eux-mêmes : ils émettent un événement (`src/common/events`), et le module `notifications` choisit les destinataires et le modèle de message.
+
+```
+service métier --événement--> NotificationsListener --> NotificationsService --> MailService
+                                                          (destinataires)         (templates)
+```
+
+- Modèles : `src/integrations/messaging/templates/` (fonctions pures, texte et HTML, valeurs échappées).
+- Seules les adresses **vérifiées** reçoivent des notifications. Le destinataire du colis (adresse saisie par le commerçant) fait exception.
+- Un échec d'envoi est journalisé et ne bloque jamais l'opération métier. Il n'y a pas de nouvelle tentative.
+- Gmail est limité à 500 destinataires par jour (environ 10 e-mails par livraison). Pour changer de canal (SMS, WhatsApp), ajouter un service dans `integrations/messaging/` et l'appeler depuis `NotificationsService`.
+
+| Événement | Destinataires |
+|---|---|
+| Livraison confirmée | Administrateurs ; destinataire (code de réception) |
+| Proposition de mission | Livreur ou entreprise concernés |
+| Livreur affecté | Boutique, destinataire, livreur |
+| Colis collecté | Boutique |
+| En cours, livrée | Boutique, destinataire |
+| Incident | Administrateurs, boutique |
+| Annulation | Boutique, destinataire, livreur |
+| Décision sur un partenaire | Le partenaire |
+| Document remplacé par un partenaire validé | Administrateurs |
+
 ## Sécurité
 
 - Routes protégées par défaut ; `@Public()` ouvre une route, `@Roles()` la restreint.

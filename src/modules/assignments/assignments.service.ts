@@ -10,6 +10,9 @@ import { DeliveriesRepository } from '../deliveries/deliveries.repository.js';
 import { AssignmentsRepository } from './assignments.repository.js';
 import { ProposeDto } from './dto/assignment.dto.js';
 
+const PROPOSAL_TTL_MS = 30 * 60_000;
+const MAX_ACTIVE_MISSIONS = 5;
+
 @Injectable()
 export class AssignmentsService {
   constructor(
@@ -29,6 +32,7 @@ export class AssignmentsService {
   }
 
   async propose({ deliveryId, courierId, companyId }: ProposeDto) {
+    const delivery = await this.getConfirmed(deliveryId);
     if (Boolean(courierId) === Boolean(companyId)) {
       throw new BadRequestException('Choisissez un livreur ou une entreprise');
     }
@@ -46,7 +50,18 @@ export class AssignmentsService {
       throw new BadRequestException('Livreur indisponible');
     }
 
-    return this.assignments.create({ deliveryId, courierId, companyId });
+    if (!target.zones.some((zone) => zone.id === delivery.fromZoneId)) {
+      throw new BadRequestException(
+        'Ce partenaire ne couvre pas la zone de collecte',
+      );
+    }
+
+    return this.assignments.create({
+      deliveryId,
+      courierId,
+      companyId,
+      expiresAt: new Date(Date.now() + PROPOSAL_TTL_MS),
+    });
   }
 
   async findForCourier(userId: string) {
@@ -60,6 +75,7 @@ export class AssignmentsService {
   }
 
   async acceptByCourier(userId: string, proposalId: string) {
+    await this.checkCapacity(userId);
     const courier = await this.getCourier(userId);
     if (courier.status !== 'APPROVED')
       throw new BadRequestException('Profil non validé');
@@ -92,6 +108,7 @@ export class AssignmentsService {
     proposalId: string,
     courierId: string,
   ) {
+    await this.checkCapacity(courierId);
     const company = await this.checkCompany(companyId, managerId);
     const courier = await this.couriers.findById(courierId);
     if (
@@ -148,6 +165,17 @@ export class AssignmentsService {
     const proposal = await this.assignments.findOnePending(where);
     if (!proposal) throw new NotFoundException('Proposition introuvable');
     return proposal;
+  }
+
+  private async checkCapacity(courierId: string) {
+    if (
+      (await this.couriers.countActiveMissions(courierId)) >=
+      MAX_ACTIVE_MISSIONS
+    ) {
+      throw new ConflictException(
+        'Nombre maximal de missions en cours atteint',
+      );
+    }
   }
 
   async findCompanyDeliveries(companyId: string, managerId: string) {

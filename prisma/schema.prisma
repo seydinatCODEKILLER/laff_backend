@@ -289,11 +289,16 @@ model Delivery {
   deliveredAt       DateTime?
   courierEarning    Int?
   payeeCompanyId    String?
+  pickupLatitude    Float?
+  pickupLongitude   Float?
+  pickedUpAt        DateTime?
+  idempotencyKey    String?
   history           DeliveryStatusHistory[]
   proposals         MissionProposal[]
   createdAt         DateTime                @default(now())
   updatedAt         DateTime                @updatedAt
 
+  @@unique([shopId, idempotencyKey])
   @@index([shopId, createdAt])
   @@index([status])
 }
@@ -319,6 +324,7 @@ model MissionProposal {
   status      ProposalStatus   @default(PENDING)
   createdAt   DateTime         @default(now())
   respondedAt DateTime?
+  expiresAt   DateTime         @default(now())
 
   @@index([deliveryId])
   @@index([courierId, status])

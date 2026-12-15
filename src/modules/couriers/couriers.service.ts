@@ -48,6 +48,11 @@ export class CouriersService {
 
   async leaveCompany(userId: string) {
     const courier = await this.findMine(userId);
+    if ((await this.couriers.countActiveMissions(courier.id)) > 0) {
+      throw new ConflictException(
+        "Terminez vos missions en cours avant de quitter l'entreprise",
+      );
+    }
     if (!courier.companyId)
       throw new NotFoundException('Aucune entreprise à quitter');
     await this.couriers.removeFromCompany(courier.id, courier.companyId);
