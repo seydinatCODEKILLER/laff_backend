@@ -10,5 +10,6 @@ import { CompaniesService } from './companies.service.js';
   imports: [UsersModule, CouriersModule, CloudinaryModule],
   controllers: [CompaniesController],
   providers: [CompaniesService, CompaniesRepository],
+  exports: [CompaniesRepository],
 })
 export class CompaniesModule {}

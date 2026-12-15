@@ -34,4 +34,37 @@ export class CloudinaryService {
   delete(publicId: string) {
     return cloudinary.uploader.destroy(publicId);
   }
+
+  uploadDocument(buffer: Buffer) {
+    return new Promise<UploadApiResponse>((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          {
+            folder: 'laff/documents',
+            type: 'authenticated',
+            resource_type: 'image',
+          },
+          (error, result) =>
+            result
+              ? resolve(result)
+              : reject(new Error(error?.message ?? "Échec de l'envoi")),
+        )
+        .end(buffer);
+    });
+  }
+
+  documentUrl(publicId: string, format: string) {
+    return cloudinary.utils.private_download_url(publicId, format, {
+      resource_type: 'image',
+      type: 'authenticated',
+      expires_at: Math.floor(Date.now() / 1000) + 300,
+    });
+  }
+
+  deleteDocument(publicId: string) {
+    return cloudinary.uploader.destroy(publicId, {
+      type: 'authenticated',
+      invalidate: true,
+    });
+  }
 }

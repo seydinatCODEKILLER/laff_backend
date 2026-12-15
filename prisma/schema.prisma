@@ -30,6 +30,20 @@ enum VehicleType {
   TRUCK
 }
 
+enum PartnerType {
+  SHOP
+  COURIER
+  COMPANY
+}
+
+enum DocumentType {
+  ID_CARD
+  DRIVING_LICENSE
+  VEHICLE_REGISTRATION
+  INSURANCE
+  BUSINESS_REGISTRATION
+}
+
 model User {
   id             String   @id @default(uuid())
   phone          String   @unique
@@ -132,4 +146,28 @@ model CompanyInvitation {
   createdAt DateTime        @default(now())
 
   @@id([companyId, courierId])
+}
+
+model VerificationDocument {
+  id         String       @id @default(uuid())
+  targetType PartnerType
+  targetId   String
+  type       DocumentType
+  publicId   String
+  format     String
+  createdAt  DateTime     @default(now())
+
+  @@unique([targetType, targetId, type])
+}
+
+model VerificationReview {
+  id         String             @id @default(uuid())
+  targetType PartnerType
+  targetId   String
+  status     VerificationStatus
+  reason     String?
+  adminId    String
+  createdAt  DateTime           @default(now())
+
+  @@index([targetType, targetId])
 }

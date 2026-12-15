@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../../generated/prisma/client.js';
+import { Prisma, VerificationStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const omit = { logoPublicId: true } as const;
@@ -22,5 +22,9 @@ export class CompaniesRepository {
 
   update(id: string, data: Prisma.DeliveryCompanyUpdateInput) {
     return this.prisma.deliveryCompany.update({ where: { id }, data, omit });
+  }
+
+  findByStatus(status: VerificationStatus) {
+    return this.prisma.shop.findMany({ where: { status }, omit });
   }
 }

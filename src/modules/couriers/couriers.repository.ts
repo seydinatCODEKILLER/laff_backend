@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../../generated/prisma/client.js';
+import { Prisma, VerificationStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const company = { select: { id: true, name: true, phone: true } } as const;
@@ -79,6 +79,15 @@ export class CouriersRepository {
         data: { companyId },
       });
       await tx.companyInvitation.deleteMany({ where: { courierId } });
+    });
+  }
+
+  findByStatus(status: VerificationStatus) {
+    return this.prisma.courier.findMany({
+      where: { status },
+      include: {
+        user: { select: { firstName: true, lastName: true, phone: true } },
+      },
     });
   }
 }

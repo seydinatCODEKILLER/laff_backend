@@ -10,6 +10,6 @@ import { ShopsService } from './shops.service.js';
   imports: [UsersModule, CloudinaryModule],
   controllers: [ShopsController],
   providers: [ShopsService, ShopsRepository, PickupPointsRepository],
-  exports: [ShopsService],
+  exports: [ShopsService, ShopsRepository],
 })
 export class ShopsModule {}

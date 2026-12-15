@@ -10,6 +10,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { ShopsModule } from './modules/shops/shops.module.js';
 import { CouriersModule } from './modules/couriers/couriers.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
+import { VerificationModule } from './modules/verification/verification.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
     ShopsModule,
     CouriersModule,
     CompaniesModule,
+    VerificationModule,
   ],
   controllers: [],
   providers: [
