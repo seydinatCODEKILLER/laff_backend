@@ -1,0 +1,24 @@
+import { Module } from '@nestjs/common';
+import { CompaniesModule } from '../companies/companies.module.js';
+import { CouriersModule } from '../couriers/couriers.module.js';
+import { DeliveriesModule } from '../deliveries/deliveries.module.js';
+import {
+  AdminAssignmentsController,
+  CompanyDeliveriesController,
+  CompanyProposalsController,
+  CourierMissionsController,
+} from './assignments.controller.js';
+import { AssignmentsRepository } from './assignments.repository.js';
+import { AssignmentsService } from './assignments.service.js';
+
+@Module({
+  imports: [DeliveriesModule, CouriersModule, CompaniesModule],
+  controllers: [
+    AdminAssignmentsController,
+    CourierMissionsController,
+    CompanyProposalsController,
+    CompanyDeliveriesController 
+  ],
+  providers: [AssignmentsService, AssignmentsRepository],
+})
+export class AssignmentsModule {}

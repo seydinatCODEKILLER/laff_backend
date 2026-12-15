@@ -16,6 +16,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  CashPayer,
   DeliveryMode,
   DeliveryStatus,
   ParcelSize,
@@ -83,6 +84,11 @@ export class CreateDeliveryDto {
   @IsOptional()
   @IsString()
   instructions?: string;
+
+  @ApiPropertyOptional({ enum: CashPayer, default: 'RECIPIENT' })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsEnum(CashPayer)
+  cashPayer?: CashPayer;
 }
 
 export class ListDeliveriesDto {

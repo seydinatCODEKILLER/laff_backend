@@ -29,4 +29,15 @@ export class CompaniesRepository {
   findByStatus(status: VerificationStatus) {
     return this.prisma.shop.findMany({ where: { status }, omit });
   }
+
+  findById(id: string) {
+    return this.prisma.deliveryCompany.findUnique({ where: { id } });
+  }
+
+  findEligible(zoneId: string) {
+    return this.prisma.deliveryCompany.findMany({
+      where: { status: 'APPROVED', zones: { some: { id: zoneId } } },
+      select: { id: true, name: true, phone: true },
+    });
+  }
 }

@@ -32,4 +32,11 @@ export class RefreshTokensRepository {
       data: { revokedAt: new Date() },
     });
   }
+
+  revokeAllForUser(userId: string) {
+    return this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
 }

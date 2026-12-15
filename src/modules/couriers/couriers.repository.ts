@@ -90,4 +90,21 @@ export class CouriersRepository {
       },
     });
   }
+
+  findById(id: string) {
+    return this.prisma.courier.findUnique({ where: { id } });
+  }
+
+  findEligible(zoneId: string) {
+    return this.prisma.courier.findMany({
+      where: {
+        status: 'APPROVED',
+        isAvailable: true,
+        zones: { some: { id: zoneId } },
+      },
+      include: {
+        user: { select: { firstName: true, lastName: true, phone: true } },
+      },
+    });
+  }
 }

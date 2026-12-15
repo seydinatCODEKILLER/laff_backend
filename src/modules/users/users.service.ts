@@ -10,10 +10,14 @@ export class UsersService {
     private readonly cloudinary: CloudinaryService,
   ) {}
 
-  updateProfile(id: string, { email, ...data }: UpdateProfileDto) {
+  async updateProfile(id: string, { email, ...data }: UpdateProfileDto) {
+    const user = await this.usersRepository.findById(id);
+    const newEmail = email?.toLowerCase();
+    const changed = newEmail !== undefined && newEmail !== user?.email;
+
     return this.usersRepository.update(id, {
       ...data,
-      email: email?.toLowerCase(),
+      ...(changed && { email: newEmail, emailVerifiedAt: null }),
     });
   }
 

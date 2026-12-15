@@ -30,6 +30,15 @@ JWT_ACCESS_SECRET=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+
+# Envoi d'e-mails (Gmail : utiliser un mot de passe d'application)
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=465
+MAIL_USER=
+MAIL_PASSWORD=
+
+# Part de LAFF sur les frais de livraison (%)
+LAFF_COMMISSION_PERCENT=20
 ```
 
 Générer un secret JWT :
@@ -125,11 +134,13 @@ Flux : **contrôleur → service → repository → Prisma**.
 | Domaine | Routes |
 |---|---|
 | Auth | `/auth/register`, `/login`, `/refresh`, `/logout`, `/me` |
+| Mot de passe et e-mail | `/auth/password/forgot`, `/auth/password/reset`, `/auth/email/send-code`, `/auth/email/verify` |
 | Profil | `/users/me`, `/users/me/avatar` |
 | Boutiques | `/shops`, `/shops/:shopId`, `/logo`, `/members`, `/pickup-points` |
 | Livraisons | `/shops/:shopId/deliveries`, `/:id/confirm`, `/:id/cancel` |
 | Livreurs | `/couriers/me`, `/invitations`, `/company`, `/zones`, `/proposals`, `/missions` |
 | Suivi livreur | `/couriers/me/missions/:id/status`, `/incident` |
+| Historique et revenus | `/couriers/me/history`, `/couriers/me/earnings?from=&to=` |
 | Entreprises | `/companies`, `/:companyId/logo`, `/zones`, `/invitations`, `/couriers`, `/proposals`, `/deliveries` |
 | Tarifs | `/zones`, `/pricing/quote` |
 | Vérification | `/verification/:targetType/:targetId/documents` |
@@ -152,8 +163,8 @@ Flux : **contrôleur → service → repository → Prisma**.
 - [x] Administration et indicateurs
 
 ### À compléter avant la mise en ligne
-- [ ] Encaissement en espèces
-- [ ] Confirmation de réception par le destinataire
+- [x] Encaissement en espèces (payé par la boutique à la collecte, ou par le destinataire à la remise)
+- [x] Confirmation de réception par code à 4 chiffres (5 essais maximum)
 - [ ] Statistiques et disponibilités d'équipe pour les entreprises
 - [ ] Fonctionnalités du profil client
 - [ ] Journalisation des opérations sensibles

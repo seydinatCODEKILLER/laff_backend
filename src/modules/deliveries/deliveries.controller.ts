@@ -72,13 +72,7 @@ export class DeliveriesController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CancelDeliveryDto,
   ) {
-    return this.deliveries.changeStatus(
-      shopId,
-      user.id,
-      id,
-      'CANCELLED',
-      dto.reason,
-    );
+    return this.deliveries.cancel(shopId, user.id, id, dto.reason);
   }
 }
 

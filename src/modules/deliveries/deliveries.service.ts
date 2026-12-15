@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { Paginated } from '../../common/responses/paginated.js';
 import { DeliveryStatus, TimeSlot } from '../../generated/prisma/client.js';
 import { PricingService } from '../pricing/pricing.service.js';
@@ -64,6 +64,7 @@ export class DeliveriesService {
       scheduledDate: economy ? new Date(scheduledDate!) : null,
       slot: economy ? slot : null,
       price: economy ? quote.economy : quote.standard,
+      deliveryCode: String(randomInt(10_000)).padStart(4, '0'),
     });
   }
 
@@ -127,5 +128,19 @@ export class DeliveriesService {
     const shop = await this.shops.findAccessible(shopId, userId);
     if (!shop) throw new NotFoundException('Boutique introuvable');
     return shop;
+  }
+
+  async cancel(shopId: string, userId: string, id: string, reason: string) {
+    const delivery = await this.findOne(shopId, userId, id);
+    if (
+      !['NEW', 'PENDING_CONFIRMATION', 'CONFIRMED', 'ASSIGNED'].includes(
+        delivery.status,
+      )
+    ) {
+      throw new ConflictException(
+        'Contactez LAFF pour annuler cette livraison',
+      );
+    }
+    return this.changeStatus(shopId, userId, id, 'CANCELLED', reason);
   }
 }

@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TrackingService } from './tracking.service.js';
+
+const delivery = {
+  courierId: 'c1',
+  status: 'IN_TRANSIT',
+  cashPayer: 'RECIPIENT',
+  price: 1500,
+};
+const deliveries = {
+  findDetails: vi.fn(),
+  findCode: vi.fn(),
+  useCodeAttempt: vi.fn(),
+  changeStatus: vi.fn(),
+};
+const couriers = { findByUserId: vi.fn() };
+const config = { getOrThrow: () => 20 };
+const service = new TrackingService(
+  deliveries as never,
+  couriers as never,
+  config as never,
+);
+const deliver = (data: object) =>
+  service.courierUpdate('u1', 'd1', 'DELIVERED', data);
+
+describe('TrackingService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    couriers.findByUserId.mockResolvedValue({ id: 'c1', status: 'APPROVED' });
+    deliveries.findDetails.mockResolvedValue(delivery);
+    deliveries.findCode.mockResolvedValue({ deliveryCode: '1234' });
+    deliveries.useCodeAttempt.mockResolvedValue(true);
+  });
+
+  it("refuse le livreur d'une autre mission", async () => {
+    couriers.findByUserId.mockResolvedValue({ id: 'c2', status: 'APPROVED' });
+    await expect(
+      deliver({ code: '1234', cashCollected: true }),
+    ).rejects.toThrow('introuvable');
+  });
+
+  it("exige l'encaissement", async () => {
+    await expect(deliver({ code: '1234' })).rejects.toThrow('encaissement');
+  });
+
+  it('refuse un mauvais code', async () => {
+    await expect(
+      deliver({ code: '0000', cashCollected: true }),
+    ).rejects.toThrow('Code incorrect');
+    expect(deliveries.changeStatus).not.toHaveBeenCalled();
+  });
+
+  it('clôture avec le bon code', async () => {
+    await deliver({ code: '1234', cashCollected: true });
+    expect(deliveries.changeStatus).toHaveBeenCalled();
+  });
+});

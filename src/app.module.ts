@@ -13,6 +13,8 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
 import { VerificationModule } from './modules/verification/verification.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { DeliveriesModule } from './modules/deliveries/deliveries.module.js';
+import { AssignmentsModule } from './modules/assignments/assignments.module.js';
+import { StatsModule } from './modules/stats/stats.module.js';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { DeliveriesModule } from './modules/deliveries/deliveries.module.js';
     VerificationModule,
     PricingModule,
     DeliveriesModule,
+    AssignmentsModule,
+    StatsModule,
   ],
   controllers: [],
   providers: [

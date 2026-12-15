@@ -31,6 +31,7 @@ export class DeliveriesRepository {
     return this.prisma.delivery.findFirst({
       where: { id, shopId },
       include: { history: { orderBy: { createdAt: 'asc' } } },
+      omit: { deliveryCode: false },
     });
   }
 
@@ -40,16 +41,125 @@ export class DeliveriesRepository {
     to: DeliveryStatus,
     userId: string,
     note?: string,
+    extra: Prisma.DeliveryUncheckedUpdateInput = {},
   ) {
     return this.prisma.$transaction(async (tx) => {
       const delivery = await tx.delivery.update({
         where: { id, status: from },
-        data: { status: to },
+        data: {
+          ...extra,
+          status: to,
+          ...(to === 'CONFIRMED' && { courierId: null }),
+        },
       });
       await tx.deliveryStatusHistory.create({
         data: { deliveryId: id, status: to, changedById: userId, note },
       });
       return delivery;
     });
+  }
+
+  findById(id: string) {
+    return this.prisma.delivery.findUnique({ where: { id } });
+  }
+
+  findByCourier(courierId: string) {
+    return this.prisma.delivery.findMany({
+      where: {
+        courierId,
+        status: { in: ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'INCIDENT'] },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async assign(
+    tx: Prisma.TransactionClient,
+    id: string,
+    courierId: string,
+    userId: string,
+  ) {
+    await tx.delivery.update({
+      where: { id, status: 'CONFIRMED' },
+      data: { status: 'ASSIGNED', courierId },
+    });
+    await tx.deliveryStatusHistory.create({
+      data: { deliveryId: id, status: 'ASSIGNED', changedById: userId },
+    });
+  }
+
+  findDetails(id: string) {
+    return this.prisma.delivery.findUnique({
+      where: { id },
+      include: { history: { orderBy: { createdAt: 'asc' } } },
+    });
+  }
+
+  findByCompany(companyId: string) {
+    return this.prisma.delivery.findMany({
+      where: {
+        courier: { companyId },
+        proposals: { some: { companyId, status: 'ACCEPTED' } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  findCode(id: string) {
+    return this.prisma.delivery.findUnique({
+      where: { id },
+      select: { deliveryCode: true },
+    });
+  }
+
+  async useCodeAttempt(id: string) {
+    const { count } = await this.prisma.delivery.updateMany({
+      where: { id, codeAttempts: { lt: 5 } },
+      data: { codeAttempts: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
+  findHistory(courierId: string, page: number, limit: number) {
+    const where: Prisma.DeliveryWhereInput = {
+      courierId,
+      status: { in: ['DELIVERED', 'CANCELLED'] },
+    };
+    return this.prisma.$transaction([
+      this.prisma.delivery.findMany({
+        where,
+        select: {
+          id: true,
+          reference: true,
+          status: true,
+          price: true,
+          courierEarning: true,
+          createdAt: true,
+          deliveredAt: true,
+          fromZone: { select: { name: true } },
+          toZone: { select: { name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.delivery.count({ where }),
+    ]);
+  }
+
+  sumEarnings(courierId: string, gte?: Date, lt?: Date) {
+    const where: Prisma.DeliveryWhereInput = {
+      courierId,
+      status: 'DELIVERED',
+      deliveredAt: { gte, lt },
+    };
+    return this.prisma.$transaction([
+      this.prisma.delivery.count({ where }),
+      this.prisma.delivery.aggregate({
+        where: { ...where, payeeCompanyId: null },
+        _sum: { price: true, courierEarning: true },
+      }),
+    ]);
   }
 }

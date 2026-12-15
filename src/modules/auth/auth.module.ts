@@ -5,10 +5,16 @@ import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { RefreshTokensRepository } from './refresh-tokens.repository.js';
+import { MessagingModule } from '../../integrations/messaging/messaging.module.js';
+import { AccountController } from './account.controller.js';
+import { AccountService } from './account.service.js';
+import { OtpService } from './otp.service.js';
+import { OtpRepository } from './otp.repository.js';
 
 @Module({
   imports: [
     UsersModule,
+    MessagingModule,
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
@@ -18,7 +24,13 @@ import { RefreshTokensRepository } from './refresh-tokens.repository.js';
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, RefreshTokensRepository],
+  controllers: [AuthController, AccountController],
+  providers: [
+    AuthService,
+    RefreshTokensRepository,
+    AccountService,
+    OtpService,
+    OtpRepository,
+  ],
 })
 export class AuthModule {}

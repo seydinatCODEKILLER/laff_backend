@@ -73,21 +73,39 @@ enum DeliveryStatus {
   INCIDENT
 }
 
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum CashPayer {
+  SHOP
+  RECIPIENT
+}
+
+enum OtpPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
 model User {
-  id             String   @id @default(uuid())
-  phone          String   @unique
-  email          String?  @unique
-  passwordHash   String
-  firstName      String
-  lastName       String
-  role           Role     @default(CLIENT)
-  avatarUrl      String?
-  avatarPublicId String?
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String    @id @default(uuid())
+  phone           String    @unique
+  email           String?   @unique
+  passwordHash    String
+  firstName       String
+  lastName        String
+  role            Role      @default(CLIENT)
+  avatarUrl       String?
+  avatarPublicId  String?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  emailVerifiedAt DateTime?
+  updatedAt       DateTime  @updatedAt
 
   ownedShops       Shop[]
+  otpCodes         OtpCode[]
   refreshTokens    RefreshToken[]
   shopMemberships  ShopMember[]
   courier          Courier?
@@ -144,6 +162,7 @@ model DeliveryCompany {
   couriers     Courier[]
   invitations  CompanyInvitation[]
   zones        Zone[]
+  proposals    MissionProposal[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 }
@@ -161,6 +180,7 @@ model Courier {
   invitations CompanyInvitation[]
   zones       Zone[]
   deliveries  Delivery[]
+  proposals   MissionProposal[]
   updatedAt   DateTime            @updatedAt
 }
 
@@ -262,7 +282,15 @@ model Delivery {
   status            DeliveryStatus          @default(NEW)
   courierId         String?
   courier           Courier?                @relation(fields: [courierId], references: [id])
+  cashPayer         CashPayer               @default(RECIPIENT)
+  paidAt            DateTime?
+  deliveryCode      String?
+  codeAttempts      Int                     @default(0)
+  deliveredAt       DateTime?
+  courierEarning    Int?
+  payeeCompanyId    String?
   history           DeliveryStatusHistory[]
+  proposals         MissionProposal[]
   createdAt         DateTime                @default(now())
   updatedAt         DateTime                @updatedAt
 
@@ -278,4 +306,36 @@ model DeliveryStatusHistory {
   note        String?
   changedById String
   createdAt   DateTime       @default(now())
+}
+
+model MissionProposal {
+  id          String           @id @default(uuid())
+  deliveryId  String
+  delivery    Delivery         @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  courierId   String?
+  courier     Courier?         @relation(fields: [courierId], references: [id])
+  companyId   String?
+  company     DeliveryCompany? @relation(fields: [companyId], references: [id])
+  status      ProposalStatus   @default(PENDING)
+  createdAt   DateTime         @default(now())
+  respondedAt DateTime?
+
+  @@index([deliveryId])
+  @@index([courierId, status])
+  @@index([companyId, status])
+}
+
+model OtpCode {
+  id        String     @id @default(uuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  purpose   OtpPurpose
+  codeHash  String
+  attempts  Int        @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  @@index([userId, purpose])
 }

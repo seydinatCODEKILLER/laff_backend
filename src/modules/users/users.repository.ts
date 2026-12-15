@@ -32,4 +32,20 @@ export class UsersRepository {
   create(data: Prisma.UserCreateInput) {
     return this.prisma.user.create({ data });
   }
+
+  findMany(page: number, limit: number) {
+    return this.prisma.$transaction([
+      this.prisma.user.findMany({
+        omit: { passwordHash: true, avatarPublicId: true },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.user.count(),
+    ]);
+  }
+
+  findByEmail(email: string) {
+    return this.prisma.user.findUnique({ where: { email } });
+  }
 }
