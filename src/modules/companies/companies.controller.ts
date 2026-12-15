@@ -24,6 +24,7 @@ import {
 } from '../auth/decorators/auth.decorators.js';
 import { CompaniesService } from './companies.service.js';
 import * as dto from './dto/company.dto.js';
+import { ZoneIdsDto } from '../pricing/dto/pricing.dto.js';
 
 @ApiBearerAuth()
 @Roles('DELIVERY_COMPANY')
@@ -66,6 +67,16 @@ export class CompaniesController {
     @UploadedFile(imagePipe) file: Express.Multer.File,
   ) {
     return this.companies.updateLogo(id, user.id, file.buffer);
+  }
+
+  @Put(':companyId/zones')
+  @HttpCode(204)
+  setZones(
+    @Param('companyId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: ZoneIdsDto,
+  ) {
+    return this.companies.setZones(id, user.id, body.zoneIds);
   }
 
   @Post(':companyId/invitations')

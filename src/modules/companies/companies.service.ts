@@ -73,4 +73,11 @@ export class CompaniesService {
     if (!company) throw new NotFoundException('Entreprise introuvable');
     return company;
   }
+
+  async setZones(id: string, managerId: string, zoneIds: string[]) {
+    await this.getManaged(id, managerId);
+    await this.companies.update(id, {
+      zones: { set: zoneIds.map((zoneId) => ({ id: zoneId })) },
+    });
+  }
 }

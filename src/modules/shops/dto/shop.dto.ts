@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
 } from 'class-validator';
 
@@ -44,6 +45,11 @@ export class CreatePickupPointDto {
   @IsOptional()
   @IsLongitude()
   longitude?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  zoneId?: string;
 }
 export class UpdatePickupPointDto extends PartialType(CreatePickupPointDto, {
   skipNullProperties: false,

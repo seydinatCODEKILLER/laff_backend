@@ -90,42 +90,46 @@ model ShopMember {
 }
 
 model PickupPoint {
-  id        String @id @default(uuid())
+  id        String  @id @default(uuid())
   label     String
   address   String
   latitude  Float?
   longitude Float?
   shopId    String
-  shop      Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shop      Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  zoneId    String?
+  zone      Zone?   @relation(fields: [zoneId], references: [id])
 }
 
 model DeliveryCompany {
-  id           String             @id @default(uuid())
+  id           String              @id @default(uuid())
   name         String
   phone        String
   logoUrl      String?
   logoPublicId String?
-  status       VerificationStatus @default(PENDING)
+  status       VerificationStatus  @default(PENDING)
   managerId    String
-  manager      User               @relation(fields: [managerId], references: [id])
+  manager      User                @relation(fields: [managerId], references: [id])
   couriers     Courier[]
   invitations  CompanyInvitation[]
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  zones        Zone[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
 }
 
 model Courier {
-  id          String             @id @default(uuid())
-  userId      String             @unique
-  user        User               @relation(fields: [userId], references: [id])
+  id          String              @id @default(uuid())
+  userId      String              @unique
+  user        User                @relation(fields: [userId], references: [id])
   companyId   String?
-  company     DeliveryCompany?   @relation(fields: [companyId], references: [id])
+  company     DeliveryCompany?    @relation(fields: [companyId], references: [id])
   vehicleType VehicleType
-  isAvailable Boolean            @default(false)
-  status      VerificationStatus @default(PENDING)
-  createdAt   DateTime           @default(now())
+  isAvailable Boolean             @default(false)
+  status      VerificationStatus  @default(PENDING)
+  createdAt   DateTime            @default(now())
   invitations CompanyInvitation[]
-  updatedAt   DateTime           @updatedAt
+  zones       Zone[]
+  updatedAt   DateTime            @updatedAt
 }
 
 model RefreshToken {
@@ -170,4 +174,28 @@ model VerificationReview {
   createdAt  DateTime           @default(now())
 
   @@index([targetType, targetId])
+}
+
+model Zone {
+  id           String            @id @default(uuid())
+  name         String            @unique
+  isActive     Boolean           @default(true)
+  pickupPoints PickupPoint[]
+  couriers     Courier[]
+  companies    DeliveryCompany[]
+  tariffsAsA   Tariff[]          @relation("ZoneA")
+  tariffsAsB   Tariff[]          @relation("ZoneB")
+}
+
+model Tariff {
+  id            String   @id @default(uuid())
+  zoneAId       String
+  zoneBId       String
+  zoneA         Zone     @relation("ZoneA", fields: [zoneAId], references: [id])
+  zoneB         Zone     @relation("ZoneB", fields: [zoneBId], references: [id])
+  standardPrice Int
+  economyPrice  Int
+  updatedAt     DateTime @updatedAt
+
+  @@unique([zoneAId, zoneBId])
 }

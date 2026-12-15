@@ -52,4 +52,11 @@ export class CouriersService {
       throw new NotFoundException('Aucune entreprise à quitter');
     await this.couriers.removeFromCompany(courier.id, courier.companyId);
   }
+
+  async setZones(userId: string, zoneIds: string[]) {
+    const { id } = await this.findMine(userId);
+    await this.couriers.update(id, {
+      zones: { set: zoneIds.map((zoneId) => ({ id: zoneId })) },
+    });
+  }
 }

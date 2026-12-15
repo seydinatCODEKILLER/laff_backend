@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../auth/decorators/auth.decorators.js';
 import { CouriersService } from './couriers.service.js';
 import { CreateCourierDto, UpdateCourierDto } from './dto/courier.dto.js';
+import { ZoneIdsDto } from '../pricing/dto/pricing.dto.js';
 
 @ApiBearerAuth()
 @Roles('COURIER')
@@ -37,6 +39,12 @@ export class CouriersController {
   @Patch()
   update(@CurrentUser() user: AuthUser, @Body() dto: UpdateCourierDto) {
     return this.couriers.update(user.id, dto);
+  }
+
+  @Put('zones')
+  @HttpCode(204)
+  setZones(@CurrentUser() user: AuthUser, @Body() dto: ZoneIdsDto) {
+    return this.couriers.setZones(user.id, dto.zoneIds);
   }
 
   @Get('invitations')

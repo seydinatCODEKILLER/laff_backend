@@ -13,7 +13,9 @@ export class CompaniesRepository {
   }
 
   findManaged(id: string, managerId: string) {
-    return this.prisma.deliveryCompany.findFirst({ where: { id, managerId } });
+    return this.prisma.deliveryCompany.findFirst({
+      where: { id, managerId, include: { zones: true } },
+    });
   }
 
   create(data: Prisma.DeliveryCompanyUncheckedCreateInput) {

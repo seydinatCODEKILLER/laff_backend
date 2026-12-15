@@ -11,7 +11,7 @@ export class CouriersRepository {
   findByUserId(userId: string) {
     return this.prisma.courier.findUnique({
       where: { userId },
-      include: { company },
+      include: { company, zones: true },
     });
   }
 
