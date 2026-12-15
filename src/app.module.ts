@@ -12,6 +12,7 @@ import { CouriersModule } from './modules/couriers/couriers.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
 import { VerificationModule } from './modules/verification/verification.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
+import { DeliveriesModule } from './modules/deliveries/deliveries.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PricingModule } from './modules/pricing/pricing.module.js';
     CompaniesModule,
     VerificationModule,
     PricingModule,
+    DeliveriesModule,
   ],
   controllers: [],
   providers: [

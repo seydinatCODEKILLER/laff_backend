@@ -10,6 +10,10 @@ export class PickupPointsRepository {
     return this.prisma.pickupPoint.findMany({ where: { shopId } });
   }
 
+  findOne(id: string, shopId: string) {
+    return this.prisma.pickupPoint.findFirst({ where: { id, shopId } });
+  }
+
   create(data: Prisma.PickupPointUncheckedCreateInput) {
     return this.prisma.pickupPoint.create({ data });
   }

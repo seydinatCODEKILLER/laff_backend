@@ -44,6 +44,35 @@ enum DocumentType {
   BUSINESS_REGISTRATION
 }
 
+enum DeliveryMode {
+  STANDARD
+  ECONOMY
+}
+
+enum TimeSlot {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum ParcelSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum DeliveryStatus {
+  NEW
+  PENDING_CONFIRMATION
+  CONFIRMED
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+  INCIDENT
+}
+
 model User {
   id             String   @id @default(uuid())
   phone          String   @unique
@@ -76,6 +105,7 @@ model Shop {
   owner        User               @relation(fields: [ownerId], references: [id])
   members      ShopMember[]
   pickupPoints PickupPoint[]
+  deliveries   Delivery[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 }
@@ -90,15 +120,16 @@ model ShopMember {
 }
 
 model PickupPoint {
-  id        String  @id @default(uuid())
-  label     String
-  address   String
-  latitude  Float?
-  longitude Float?
-  shopId    String
-  shop      Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  zoneId    String?
-  zone      Zone?   @relation(fields: [zoneId], references: [id])
+  id         String     @id @default(uuid())
+  label      String
+  address    String
+  latitude   Float?
+  longitude  Float?
+  shopId     String
+  deliveries Delivery[]
+  shop       Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  zoneId     String?
+  zone       Zone?      @relation(fields: [zoneId], references: [id])
 }
 
 model DeliveryCompany {
@@ -129,6 +160,7 @@ model Courier {
   createdAt   DateTime            @default(now())
   invitations CompanyInvitation[]
   zones       Zone[]
+  deliveries  Delivery[]
   updatedAt   DateTime            @updatedAt
 }
 
@@ -177,14 +209,16 @@ model VerificationReview {
 }
 
 model Zone {
-  id           String            @id @default(uuid())
-  name         String            @unique
-  isActive     Boolean           @default(true)
-  pickupPoints PickupPoint[]
-  couriers     Courier[]
-  companies    DeliveryCompany[]
-  tariffsAsA   Tariff[]          @relation("ZoneA")
-  tariffsAsB   Tariff[]          @relation("ZoneB")
+  id             String            @id @default(uuid())
+  name           String            @unique
+  isActive       Boolean           @default(true)
+  pickupPoints   PickupPoint[]
+  couriers       Courier[]
+  companies      DeliveryCompany[]
+  tariffsAsA     Tariff[]          @relation("ZoneA")
+  tariffsAsB     Tariff[]          @relation("ZoneB")
+  deliveriesFrom Delivery[]        @relation("FromZone")
+  deliveriesTo   Delivery[]        @relation("ToZone")
 }
 
 model Tariff {
@@ -198,4 +232,50 @@ model Tariff {
   updatedAt     DateTime @updatedAt
 
   @@unique([zoneAId, zoneBId])
+}
+
+model Delivery {
+  id                String                  @id @default(uuid())
+  reference         String                  @unique
+  shopId            String
+  shop              Shop                    @relation(fields: [shopId], references: [id])
+  createdById       String
+  pickupPointId     String
+  pickupPoint       PickupPoint             @relation(fields: [pickupPointId], references: [id])
+  pickupAddress     String
+  fromZoneId        String
+  fromZone          Zone                    @relation("FromZone", fields: [fromZoneId], references: [id])
+  toZoneId          String
+  toZone            Zone                    @relation("ToZone", fields: [toZoneId], references: [id])
+  recipientName     String
+  recipientPhone    String
+  dropoffAddress    String
+  latitude          Float?
+  longitude         Float?
+  parcelDescription String
+  parcelSize        ParcelSize
+  instructions      String?
+  mode              DeliveryMode
+  scheduledDate     DateTime?               @db.Date
+  slot              TimeSlot?
+  price             Int
+  status            DeliveryStatus          @default(NEW)
+  courierId         String?
+  courier           Courier?                @relation(fields: [courierId], references: [id])
+  history           DeliveryStatusHistory[]
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([shopId, createdAt])
+  @@index([status])
+}
+
+model DeliveryStatusHistory {
+  id          String         @id @default(uuid())
+  deliveryId  String
+  delivery    Delivery       @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  status      DeliveryStatus
+  note        String?
+  changedById String
+  createdAt   DateTime       @default(now())
 }
