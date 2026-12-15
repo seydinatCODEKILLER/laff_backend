@@ -11,18 +11,11 @@ NestJS, TypeScript, PostgreSQL 17 (Docker), Prisma 7, JWT, Argon2, Cloudinary, S
 - Node.js 22 ou plus récent
 - pnpm
 - Docker
+- Un compte Cloudinary
 
 ## Installation
 
-```bash
-pnpm install
-pnpm db:up
-pnpm prisma:deploy
-pnpm prisma:generate
-pnpm start:dev
-```
-
-Avant de lancer ces commandes, créer un fichier `.env` à la racine :
+Créer un fichier `.env` à la racine :
 
 ```env
 NODE_ENV=development
@@ -45,15 +38,28 @@ Générer un secret JWT :
 node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
 
+Puis :
+
+```bash
+pnpm install
+pnpm db:up
+pnpm prisma:deploy
+pnpm prisma:generate
+pnpm start:dev
+```
+
 - API : http://localhost:3000/api/v1
-- Documentation Swagger : http://localhost:3000/api/docs
+- Swagger : http://localhost:3000/api/docs
+
+Administrateur en local : inscrire un compte, puis passer son rôle à `ADMIN` avec `pnpm prisma:studio`.
 
 ## Scripts
 
 | Commande | Rôle |
 |---|---|
-| `pnpm start:dev` | Serveur en mode développement |
+| `pnpm start:dev` | Serveur en développement |
 | `pnpm build` | Compilation |
+| `pnpm test` | Tests |
 | `pnpm db:up` / `pnpm db:down` | Démarrer / arrêter PostgreSQL |
 | `pnpm prisma:migrate --name xxx` | Créer et appliquer une migration |
 | `pnpm prisma:generate` | Régénérer le client Prisma |
@@ -73,74 +79,88 @@ Monolithe modulaire.
 ```
 src/
 ├── config/          # validation de l'environnement
-├── common/          # code technique partagé
+├── common/          # filtre, intercepteur, décorateurs partagés
 ├── prisma/          # connexion à la base
-├── integrations/    # services externes (Cloudinary)
-└── modules/         # métier (auth, users, shops)
+├── integrations/    # Cloudinary
+└── modules/
+    ├── auth/          ├── pricing/
+    ├── users/         ├── deliveries/
+    ├── shops/         ├── assignments/
+    ├── couriers/      ├── verification/
+    ├── companies/     └── stats/
 ```
 
 Flux : **contrôleur → service → repository → Prisma**.
 
-- Les contrôleurs ne contiennent pas de logique métier.
-- Les services contiennent les règles métier.
-- Seuls les repositories accèdent aux données (un repository par type de données).
-- Un module utilise un autre module uniquement via ce qu'il exporte.
+- Pas de logique métier dans les contrôleurs.
+- Seuls les repositories accèdent aux données. Le module `stats` lit plusieurs tables, sans rien modifier.
 - On vérifie le rôle et aussi la propriété de la ressource.
-- `passwordHash` et les identifiants internes ne sont jamais renvoyés.
 
 ## Format des réponses
-
-Succès (`meta` uniquement pour les listes paginées) :
 
 ```json
 { "success": true, "statusCode": 200, "data": {}, "meta": {} }
 ```
-
-Erreur (`details` uniquement pour les erreurs de validation) :
 
 ```json
 {
   "success": false,
   "statusCode": 400,
   "error": { "code": "BAD_REQUEST", "message": "Données invalides", "details": [] },
-  "path": "/api/v1/auth/register",
-  "timestamp": "2026-12-14T18:51:00.000Z"
+  "path": "/api/v1/...",
+  "timestamp": "..."
 }
 ```
 
-Les réponses `204` n'ont pas de corps.
+`meta` : listes paginées. `details` : erreurs de validation. Les réponses `204` n'ont pas de corps.
 
 ## Sécurité
 
-- Toutes les routes sont protégées par défaut ; `@Public()` ouvre une route.
-- `@Roles()` restreint une route à certains rôles.
-- Jeton d'accès : 15 minutes. Jeton de renouvellement : 30 jours, à usage unique.
-- Le rôle `ADMIN` ne peut pas être choisi à l'inscription.
+- Routes protégées par défaut ; `@Public()` ouvre une route, `@Roles()` la restreint.
+- Jeton d'accès : 15 minutes. Jeton de renouvellement : 30 jours, usage unique.
+- Documents de vérification privés, consultés par liens temporaires.
 
-## Routes principales (préfixe `/api/v1`)
+## Routes (préfixe `/api/v1`)
 
 | Domaine | Routes |
 |---|---|
-| Auth | `POST /auth/register`, `/login`, `/refresh`, `/logout`, `GET /auth/me` |
-| Profil | `PATCH /users/me`, `PUT /users/me/avatar` |
+| Auth | `/auth/register`, `/login`, `/refresh`, `/logout`, `/me` |
+| Profil | `/users/me`, `/users/me/avatar` |
 | Boutiques | `/shops`, `/shops/:shopId`, `/logo`, `/members`, `/pickup-points` |
-| Livreurs | `/couriers/me`, `/couriers/me/invitations`, `/couriers/me/company` |
-| Entreprises | `/companies`, `/companies/:companyId`, `/logo`, `/invitations`, `/couriers` |
+| Livraisons | `/shops/:shopId/deliveries`, `/:id/confirm`, `/:id/cancel` |
+| Livreurs | `/couriers/me`, `/invitations`, `/company`, `/zones`, `/proposals`, `/missions` |
+| Suivi livreur | `/couriers/me/missions/:id/status`, `/incident` |
+| Entreprises | `/companies`, `/:companyId/logo`, `/zones`, `/invitations`, `/couriers`, `/proposals`, `/deliveries` |
+| Tarifs | `/zones`, `/pricing/quote` |
+| Vérification | `/verification/:targetType/:targetId/documents` |
+| Administration | `/admin/users`, `/admin/verification`, `/admin/zones`, `/admin/tariffs`, `/admin/deliveries`, `/admin/assignments`, `/admin/stats` |
 
-Une entreprise invite un livreur ; le rattachement n'a lieu que s'il accepte.
+## Cycle d'une livraison
+
+`NEW` → `CONFIRMED` → `ASSIGNED` → `PICKED_UP` → `IN_TRANSIT` → `DELIVERED`
+
+`CANCELLED` et `INCIDENT` sont possibles selon l'étape. L'administrateur traite les incidents.
 
 ## Avancement
 
-- [x] Configuration de base
-- [x] Authentification et rôles
-- [x] Profil et avatar
-- [x] Format de réponse commun
-- [x] Partenaires : boutiques
-- [x] Partenaires : livreurs, entreprises
-- [ ] Vérification des partenaires
-- [ ] Zones et tarification
-- [ ] Livraisons
-- [ ] Attribution des missions
-- [ ] Suivi et administration
-- [ ] Phase 2 : créneaux, regroupement, tournées
+### Phase 1 – MVP
+- [x] Configuration, authentification, rôles
+- [x] Boutiques, livreurs, entreprises
+- [x] Vérification des partenaires
+- [x] Zones et tarification
+- [x] Livraisons, attribution, suivi
+- [x] Administration et indicateurs
+
+### À compléter avant la mise en ligne
+- [ ] Encaissement en espèces
+- [ ] Confirmation de réception par le destinataire
+- [ ] Statistiques et disponibilités d'équipe pour les entreprises
+- [ ] Fonctionnalités du profil client
+- [ ] Journalisation des opérations sensibles
+- [ ] Tests des permissions et des parcours
+- [ ] Sauvegardes et déploiement
+
+### Ensuite
+- [ ] Phase 2 : créneaux configurables, regroupement, tournées
 - [ ] Phase 3 : optimisation, notifications, paiements, API marketplaces
+- [ ] Phase 4 : extension géographique, applications mobiles
