@@ -36,11 +36,6 @@ export class DeliveriesService {
     dto: CreateDeliveryDto,
     idempotencyKey?: string,
   ) {
-    if (idempotencyKey) {
-      const existing = await this.deliveries.findByKey(shopId, idempotencyKey);
-      if (existing) throw new ConflictException('Livraison déjà existante');
-    }
-
     const shop = await this.getShop(shopId, userId);
     if (shop.status !== 'APPROVED')
       throw new ForbiddenException('Boutique non validée');

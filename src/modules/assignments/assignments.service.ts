@@ -36,7 +36,6 @@ export class AssignmentsService {
     if (Boolean(courierId) === Boolean(companyId)) {
       throw new BadRequestException('Choisissez un livreur ou une entreprise');
     }
-    await this.getConfirmed(deliveryId);
     if (await this.assignments.findOnePending({ deliveryId })) {
       throw new ConflictException('Une proposition est déjà en attente');
     }

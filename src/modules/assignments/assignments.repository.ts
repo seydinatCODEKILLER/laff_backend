@@ -35,6 +35,8 @@ export class AssignmentsRepository {
           select: {
             reference: true,
             pickupAddress: true,
+            pickupLatitude: true,
+            pickupLongitude: true,
             parcelSize: true,
             mode: true,
             scheduledDate: true,

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { DeliveryStatus, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -44,14 +44,27 @@ export class DeliveriesRepository {
     extra: Prisma.DeliveryUncheckedUpdateInput = {},
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const delivery = await tx.delivery.update({
-        where: { id, status: from },
-        data: {
-          ...extra,
-          status: to,
-          ...(to === 'CONFIRMED' && { courierId: null }),
-        },
-      });
+      const delivery = await tx.delivery
+        .update({
+          where: { id, status: from },
+          data: {
+            ...extra,
+            status: to,
+            ...(to === 'CONFIRMED' && { courierId: null }),
+          },
+          omit: { deliveryCode: true },
+        })
+        .catch((error: unknown) => {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2025'
+          ) {
+            throw new ConflictException(
+              'Livraison déjà modifiée par ailleurs, rechargez la page',
+            );
+          }
+          throw error;
+        });
       await tx.deliveryStatusHistory.create({
         data: { deliveryId: id, status: to, changedById: userId, note },
       });
@@ -70,6 +83,7 @@ export class DeliveriesRepository {
         status: { in: ['ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'INCIDENT'] },
       },
       orderBy: { createdAt: 'asc' },
+      omit: { deliveryCode: true },
     });
   }
 
@@ -79,10 +93,22 @@ export class DeliveriesRepository {
     courierId: string,
     userId: string,
   ) {
-    await tx.delivery.update({
-      where: { id, status: 'CONFIRMED' },
-      data: { status: 'ASSIGNED', courierId },
-    });
+    await tx.delivery
+      .update({
+        where: { id, status: 'CONFIRMED' },
+        data: { status: 'ASSIGNED', courierId },
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2025'
+        ) {
+          throw new ConflictException(
+            "Cette livraison n'est plus attribuable (statut modifié ou annulée)",
+          );
+        }
+        throw error;
+      });
     await tx.deliveryStatusHistory.create({
       data: { deliveryId: id, status: 'ASSIGNED', changedById: userId },
     });
@@ -103,6 +129,7 @@ export class DeliveriesRepository {
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
+      omit: { deliveryCode: true },
     });
   }
 

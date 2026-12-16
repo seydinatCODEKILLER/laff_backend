@@ -127,7 +127,7 @@ export class TrackingService {
       throw new ForbiddenException("Trop d'essais : signalez un incident");
     }
     const delivery = await this.deliveries.findCode(id);
-    if (delivery?.deliveryCode && delivery.deliveryCode !== code) {
+    if (delivery?.deliveryCode !== code) {
       throw new BadRequestException('Code incorrect');
     }
   }
