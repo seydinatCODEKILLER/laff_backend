@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CompaniesRepository } from '../companies/companies.repository.js';
 import { CouriersRepository } from '../couriers/couriers.repository.js';
 import { DeliveriesRepository } from '../deliveries/deliveries.repository.js';
@@ -20,6 +21,7 @@ export class AssignmentsService {
     private readonly deliveries: DeliveriesRepository,
     private readonly couriers: CouriersRepository,
     private readonly companies: CompaniesRepository,
+    private readonly events: EventEmitter2,
   ) {}
 
   async candidates(deliveryId: string) {
@@ -40,6 +42,10 @@ export class AssignmentsService {
       throw new ConflictException('Une proposition est déjà en attente');
     }
 
+    // Mode économique : la mission est planifiée pour un créneau précis,
+    // on ne l'attribue pas avant le jour prévu.
+    this.assertProposableToday(delivery);
+
     const target = courierId
       ? await this.couriers.findById(courierId)
       : await this.companies.findById(companyId!);
@@ -55,12 +61,32 @@ export class AssignmentsService {
       );
     }
 
-    return this.assignments.create({
+    const proposal = await this.assignments.create({
       deliveryId,
       courierId,
       companyId,
       expiresAt: new Date(Date.now() + PROPOSAL_TTL_MS),
     });
+    // Le partenaire dispose de 30 minutes pour répondre : prévenons-le.
+    this.events.emit('proposal.created', { proposalId: proposal.id });
+    return proposal;
+  }
+
+  /** Une livraison économique ne peut être attribuée qu'à partir de son jour J. */
+  private assertProposableToday(delivery: {
+    mode: string;
+    scheduledDate: Date | null;
+  }) {
+    if (delivery.mode !== 'ECONOMY' || !delivery.scheduledDate) return;
+    const now = new Date();
+    const todayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    if (delivery.scheduledDate > todayUtc) {
+      throw new BadRequestException(
+        `Livraison économique planifiée pour le ${delivery.scheduledDate.toISOString().slice(0, 10)} : attendez le jour J pour l'attribuer`,
+      );
+    }
   }
 
   async findForCourier(userId: string) {
@@ -88,6 +114,10 @@ export class AssignmentsService {
       courier.id,
       userId,
     );
+    this.events.emit('mission.assigned', {
+      deliveryId: proposal.deliveryId,
+      courierId: courier.id,
+    });
   }
 
   async rejectByCourier(userId: string, proposalId: string) {
@@ -124,6 +154,10 @@ export class AssignmentsService {
       courierId,
       managerId,
     );
+    this.events.emit('mission.assigned', {
+      deliveryId: proposal.deliveryId,
+      courierId,
+    });
   }
 
   async rejectByCompany(

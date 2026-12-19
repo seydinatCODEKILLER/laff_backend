@@ -10,6 +10,8 @@ import {
 } from './deliveries.controller.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
 import { DeliveriesService } from './deliveries.service.js';
+import { RecipientTrackingController } from './recipient-tracking.controller.js';
+import { RecipientTrackingService } from './recipient-tracking.service.js';
 import {
   AdminTrackingController,
   CourierTrackingController,
@@ -24,12 +26,14 @@ import { TrackingService } from './tracking.service.js';
     CourierTrackingController,
     AdminTrackingController,
     CourierHistoryController,
+    RecipientTrackingController,
   ],
   providers: [
     DeliveriesService,
     DeliveriesRepository,
     TrackingService,
     CourierHistoryService,
+    RecipientTrackingService,
   ],
   exports: [DeliveriesRepository],
 })

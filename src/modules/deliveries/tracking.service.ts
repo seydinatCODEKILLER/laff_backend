@@ -5,11 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DeliveryStatus } from '../../generated/prisma/client.js';
 import { CouriersRepository } from '../couriers/couriers.repository.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
 import { canTransition } from './delivery-status.js';
-import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class TrackingService {
@@ -17,6 +18,7 @@ export class TrackingService {
     private readonly deliveries: DeliveriesRepository,
     private readonly couriers: CouriersRepository,
     private readonly config: ConfigService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async findDetails(id: string) {
@@ -67,7 +69,7 @@ export class TrackingService {
       extra.payeeCompanyId = courier.companyId;
     }
     if (to === 'PICKED_UP') extra.pickedUpAt = new Date();
-    return this.deliveries.changeStatus(
+    const updated = await this.deliveries.changeStatus(
       id,
       delivery.status,
       to,
@@ -75,6 +77,11 @@ export class TrackingService {
       note,
       extra,
     );
+    if (to === 'DELIVERED')
+      this.events.emit('delivery.delivered', { deliveryId: id });
+    if (to === 'INCIDENT')
+      this.events.emit('delivery.incident', { deliveryId: id });
+    return updated;
   }
 
   async adminUpdate(
@@ -103,7 +110,7 @@ export class TrackingService {
       }
     }
     const extra = to === 'IN_TRANSIT' ? { codeAttempts: 0 } : {};
-    return this.deliveries.changeStatus(
+    const updated = await this.deliveries.changeStatus(
       id,
       delivery.status,
       to,
@@ -111,6 +118,9 @@ export class TrackingService {
       note,
       extra,
     );
+    if (to === 'CANCELLED')
+      this.events.emit('delivery.cancelled', { deliveryId: id });
+    return updated;
   }
 
   private checkTransition(from: DeliveryStatus, to: DeliveryStatus) {

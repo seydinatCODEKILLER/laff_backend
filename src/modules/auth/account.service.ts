@@ -18,7 +18,6 @@ export class AccountService {
   async forgotPassword(email: string) {
     const user = await this.users.findByEmail(email.toLowerCase());
     if (user?.isActive && user.emailVerifiedAt && user.email) {
-      // Sans attendre : la réponse ne révèle pas si le compte existe
       void this.otp
         .issue(user.id, user.email, 'RESET_PASSWORD')
         .catch((error) => this.logger.error(error));

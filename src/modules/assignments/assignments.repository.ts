@@ -57,6 +57,19 @@ export class AssignmentsRepository {
     });
   }
 
+  async expirePending() {
+    const expired = await this.prisma.missionProposal.findMany({
+      where: { status: 'PENDING', expiresAt: { lte: new Date() } },
+      select: { id: true },
+    });
+    if (expired.length === 0) return [];
+    await this.prisma.missionProposal.updateMany({
+      where: { id: { in: expired.map((p) => p.id) }, status: 'PENDING' },
+      data: { status: 'EXPIRED' },
+    });
+    return expired;
+  }
+
   accept(id: string, deliveryId: string, courierId: string, userId: string) {
     return this.prisma.$transaction(async (tx) => {
       await tx.missionProposal.update({

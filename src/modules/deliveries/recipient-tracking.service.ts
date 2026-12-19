@@ -1,0 +1,49 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DeliveriesRepository } from './deliveries.repository.js';
+import { slotEndDate } from './delivery-status.js';
+import { UpdateRecipientSlotDto } from './dto/recipient.dto.js';
+
+/**
+ * Suivi public du destinataire, accessible par un jeton non devinable
+ * transmis par la boutique (lien de suivi). Aucune authentification :
+ * le jeton est la preuve d'accès, et les données exposées sont limitées.
+ */
+@Injectable()
+export class RecipientTrackingService {
+  constructor(private readonly deliveries: DeliveriesRepository) {}
+
+  async findByToken(token: string) {
+    const delivery = await this.deliveries.findByTrackingToken(token);
+    if (!delivery) throw new NotFoundException('Livraison introuvable');
+    return delivery;
+  }
+
+  async changeSlot(token: string, dto: UpdateRecipientSlotDto) {
+    const delivery = await this.deliveries.findByTrackingToken(token);
+    if (!delivery) throw new NotFoundException('Livraison introuvable');
+
+    if (delivery.mode !== 'ECONOMY')
+      throw new BadRequestException(
+        'Seules les livraisons planifiées (mode économique) ont un créneau modifiable',
+      );
+
+    if (!['NEW', 'PENDING_CONFIRMATION', 'CONFIRMED'].includes(delivery.status))
+      throw new ConflictException(
+        "Créneau modifiable uniquement avant l'attribution du livreur — contactez la boutique",
+      );
+
+    if (slotEndDate(dto.scheduledDate, dto.slot) <= new Date())
+      throw new BadRequestException('Ce créneau est déjà passé');
+
+    return this.deliveries.updateSlotByToken(
+      token,
+      new Date(dto.scheduledDate),
+      dto.slot,
+    );
+  }
+}

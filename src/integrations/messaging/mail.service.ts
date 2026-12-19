@@ -19,7 +19,7 @@ export class MailService {
     });
   }
 
-  async send(to: string, subject: string, text: string) {
-    await this.transport.sendMail({ from: this.from, to, subject, text });
+  async send(to: string, subject: string, text: string, html?: string) {
+    await this.transport.sendMail({ from: this.from, to, subject, text, html });
   }
 }

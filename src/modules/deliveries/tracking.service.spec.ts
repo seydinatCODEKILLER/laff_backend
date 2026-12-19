@@ -15,10 +15,12 @@ const deliveries = {
 };
 const couriers = { findByUserId: vi.fn() };
 const config = { getOrThrow: () => 20 };
+const events = { emit: vi.fn() };
 const service = new TrackingService(
   deliveries as never,
   couriers as never,
   config as never,
+  events as never,
 );
 const deliver = (data: object) =>
   service.courierUpdate('u1', 'd1', 'DELIVERED', data);

@@ -6,12 +6,14 @@ const deliveries = { findByKey: vi.fn(), create: vi.fn() };
 const shops = { findAccessible: vi.fn() };
 const points = { findOne: vi.fn() };
 const pricing = { quote: vi.fn() };
+const events = { emit: vi.fn() };
 
 const service = new DeliveriesService(
   deliveries as never,
   shops as never,
   points as never,
   pricing as never,
+  events as never,
 );
 
 describe('DeliveriesService (idempotence)', () => {

@@ -10,6 +10,7 @@ import {
 } from './assignments.controller.js';
 import { AssignmentsRepository } from './assignments.repository.js';
 import { AssignmentsService } from './assignments.service.js';
+import { ProposalsScheduler } from './proposals-scheduler.service.js';
 
 @Module({
   imports: [DeliveriesModule, CouriersModule, CompaniesModule],
@@ -17,8 +18,8 @@ import { AssignmentsService } from './assignments.service.js';
     AdminAssignmentsController,
     CourierMissionsController,
     CompanyProposalsController,
-    CompanyDeliveriesController 
+    CompanyDeliveriesController,
   ],
-  providers: [AssignmentsService, AssignmentsRepository],
+  providers: [AssignmentsService, AssignmentsRepository, ProposalsScheduler],
 })
 export class AssignmentsModule {}

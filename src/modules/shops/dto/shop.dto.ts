@@ -36,15 +36,13 @@ export class CreatePickupPointDto {
   @IsNotEmpty()
   address!: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ example: 14.7167 })
   @IsLatitude()
-  latitude?: number;
+  latitude!: number;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ example: -17.4677 })
   @IsLongitude()
-  longitude?: number;
+  longitude!: number;
 
   @ApiPropertyOptional()
   @IsOptional()

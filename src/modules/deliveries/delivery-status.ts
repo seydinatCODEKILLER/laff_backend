@@ -1,5 +1,15 @@
-import { DeliveryStatus } from '../../generated/prisma/client.js';
+import { DeliveryStatus, TimeSlot } from '../../generated/prisma/client.js';
 
+/**
+ * NB : PENDING_CONFIRMATION est un statut RÉSERVÉ, jamais produit en v1.
+ * Décision MVP : la boutique crée puis confirme elle-même la livraison
+ * (NEW → CONFIRMED). Son usage naturel viendra en phase 2 — la boucle
+ * « le client confirme les informations » (CDC §6.1) — une fois les comptes
+ * clients rattachables aux livraisons. Les requêtes qui le mentionnent
+ * (changement de créneau, créneaux dépassés) sont des gardes défensives.
+ * Le supprimer de l'enum coûterait cher sous PostgreSQL (recréation du
+ * type + réécriture de table) pour un gain nul : on garde, documenté.
+ */
 const TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   NEW: ['PENDING_CONFIRMATION', 'CONFIRMED', 'CANCELLED'],
   PENDING_CONFIRMATION: ['CONFIRMED', 'CANCELLED'],
@@ -14,3 +24,21 @@ const TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
 
 export const canTransition = (from: DeliveryStatus, to: DeliveryStatus) =>
   TRANSITIONS[from].includes(to);
+
+/** Heure de fin (UTC) de chaque créneau du mode économique. */
+export const SLOT_END: Record<TimeSlot, string> = {
+  MORNING: '12',
+  AFTERNOON: '16',
+  EVENING: '20',
+};
+
+/** Date et heure de fin d'un créneau (UTC), à partir d'une date « YYYY-MM-DD ». */
+export const slotEndDate = (scheduledDate: string, slot: TimeSlot) =>
+  new Date(`${scheduledDate}T${SLOT_END[slot]}:00:00Z`);
+
+/** Libellé lisible d'un créneau. */
+export const SLOT_LABEL: Record<TimeSlot, string> = {
+  MORNING: 'Matin (avant 12h)',
+  AFTERNOON: 'Après-midi (avant 16h)',
+  EVENING: 'Soir (avant 20h)',
+};

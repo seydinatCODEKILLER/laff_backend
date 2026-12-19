@@ -5,21 +5,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomBytes, randomInt } from 'node:crypto';
 import { Paginated } from '../../common/responses/paginated.js';
-import { DeliveryStatus, TimeSlot } from '../../generated/prisma/client.js';
+import { DeliveryStatus } from '../../generated/prisma/client.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import { PickupPointsRepository } from '../shops/pickup-points.repository.js';
 import { ShopsRepository } from '../shops/shops.repository.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
-import { canTransition } from './delivery-status.js';
+import { canTransition, slotEndDate } from './delivery-status.js';
 import { CreateDeliveryDto, ListDeliveriesDto } from './dto/delivery.dto.js';
-
-const SLOT_END: Record<TimeSlot, string> = {
-  MORNING: '12',
-  AFTERNOON: '16',
-  EVENING: '20',
-};
 
 @Injectable()
 export class DeliveriesService {
@@ -28,6 +23,7 @@ export class DeliveriesService {
     private readonly shops: ShopsRepository,
     private readonly points: PickupPointsRepository,
     private readonly pricing: PricingService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async create(
@@ -48,13 +44,14 @@ export class DeliveriesService {
     const point = await this.points.findOne(dto.pickupPointId, shopId);
     if (!point?.zoneId)
       throw new BadRequestException('Point de collecte invalide ou sans zone');
+    if (point.latitude == null || point.longitude == null)
+      throw new BadRequestException(
+        "Ce point de collecte n'a pas de coordonnées GPS : mettez-le à jour pour que le livreur puisse naviguer jusqu'à lui",
+      );
 
     const { destinationZoneId, scheduledDate, slot, ...data } = dto;
     const economy = dto.mode === 'ECONOMY';
-    if (
-      economy &&
-      new Date(`${scheduledDate}T${SLOT_END[slot!]}:00:00Z`) <= new Date()
-    ) {
+    if (economy && slotEndDate(scheduledDate!, slot!) <= new Date()) {
       throw new BadRequestException('Ce créneau est déjà passé');
     }
 
@@ -78,6 +75,7 @@ export class DeliveriesService {
       idempotencyKey,
       pickupLatitude: point.latitude,
       pickupLongitude: point.longitude,
+      trackingToken: randomBytes(16).toString('hex'),
     });
   }
 
@@ -134,7 +132,9 @@ export class DeliveriesService {
         'Cette livraison ne peut plus être confirmée',
       );
     }
-    return this.changeStatus(shopId, userId, id, 'CONFIRMED');
+    const confirmed = await this.changeStatus(shopId, userId, id, 'CONFIRMED');
+    this.events.emit('delivery.confirmed', { deliveryId: id });
+    return confirmed;
   }
 
   private async getShop(shopId: string, userId: string) {
@@ -154,6 +154,14 @@ export class DeliveriesService {
         'Contactez LAFF pour annuler cette livraison',
       );
     }
-    return this.changeStatus(shopId, userId, id, 'CANCELLED', reason);
+    const cancelled = await this.changeStatus(
+      shopId,
+      userId,
+      id,
+      'CANCELLED',
+      reason,
+    );
+    this.events.emit('delivery.cancelled', { deliveryId: id });
+    return cancelled;
   }
 }

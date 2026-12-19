@@ -1,5 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { DeliveryStatus, Prisma } from '../../generated/prisma/client.js';
+import {
+  DeliveryStatus,
+  Prisma,
+  TimeSlot,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 @Injectable()
@@ -193,6 +197,81 @@ export class DeliveriesRepository {
   findByKey(shopId: string, idempotencyKey: string) {
     return this.prisma.delivery.findFirst({
       where: { shopId, idempotencyKey },
+    });
+  }
+
+  /** Suivi public du destinataire : données volontairement limitées. */
+  findByTrackingToken(token: string) {
+    return this.prisma.delivery.findFirst({
+      where: { trackingToken: token },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        mode: true,
+        scheduledDate: true,
+        slot: true,
+        deliveryCode: true,
+        recipientName: true,
+        dropoffAddress: true,
+        fromZone: { select: { name: true } },
+        toZone: { select: { name: true } },
+        history: {
+          orderBy: { createdAt: 'asc' },
+          // Les notes internes ne sont pas destinées au destinataire.
+          select: { status: true, createdAt: true },
+        },
+      },
+    });
+  }
+
+  /** Modification du créneau par le destinataire (mode économique, avant attribution). */
+  updateSlotByToken(token: string, scheduledDate: Date, slot: TimeSlot) {
+    return this.prisma.delivery.update({
+      where: { trackingToken: token },
+      data: { scheduledDate, slot },
+      select: {
+        reference: true,
+        status: true,
+        mode: true,
+        scheduledDate: true,
+        slot: true,
+      },
+    });
+  }
+
+  /** Candidates « créneau dépassé » : mode économique, non terminées, jamais alertées. */
+  findOverdueEconomy() {
+    const now = new Date();
+    const todayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    return this.prisma.delivery.findMany({
+      where: {
+        mode: 'ECONOMY',
+        slotOverdueAlertedAt: null,
+        scheduledDate: { lte: todayUtc },
+        status: {
+          in: [
+            'NEW',
+            'PENDING_CONFIRMATION',
+            'CONFIRMED',
+            'ASSIGNED',
+            'PICKED_UP',
+            'IN_TRANSIT',
+            'INCIDENT',
+          ],
+        },
+      },
+      select: { id: true, reference: true, scheduledDate: true, slot: true },
+    });
+  }
+
+  /** Marque une livraison comme « alerte créneau dépassé envoyée » (anti-spam). */
+  markSlotOverdueAlerted(id: string) {
+    return this.prisma.delivery.updateMany({
+      where: { id, slotOverdueAlertedAt: null },
+      data: { slotOverdueAlertedAt: new Date() },
     });
   }
 }
