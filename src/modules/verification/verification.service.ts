@@ -73,6 +73,24 @@ export class VerificationService {
     }));
   }
 
+  async getOwnDocumentUrl(
+    targetType: PartnerType,
+    targetId: string,
+    userId: string,
+    documentId: string,
+  ) {
+    await this.getOwned(targetType, targetId, userId);
+    const document = await this.verification.findDocumentById(
+      targetType,
+      targetId,
+      documentId,
+    );
+    if (!document) throw new NotFoundException('Document introuvable');
+    return {
+      url: this.cloudinary.documentUrl(document.publicId, document.format),
+    };
+  }
+
   async findPending() {
     const [shops, couriers, companies] = await Promise.all([
       this.shops.findByStatus('PENDING'),

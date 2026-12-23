@@ -41,4 +41,10 @@ export class VerificationRepository {
   createReview(data: Prisma.VerificationReviewCreateInput) {
     return this.prisma.verificationReview.create({ data });
   }
+
+  findDocumentById(targetType: PartnerType, targetId: string, id: string) {
+  return this.prisma.verificationDocument.findFirst({
+    where: { id, targetType, targetId },
+  });
+}
 }

@@ -42,6 +42,16 @@ export class VerificationController {
     return this.verification.findOwnDocuments(type, id, user.id);
   }
 
+  @Get(':documentId/url')
+  documentUrl(
+    @Param('targetType', new ParseEnumPipe(PartnerType)) type: PartnerType,
+    @Param('targetId', ParseUUIDPipe) id: string,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.verification.getOwnDocumentUrl(type, id, user.id, documentId);
+  }
+
   @Post()
   @ApiConsumes('multipart/form-data')
   @ApiBody({
