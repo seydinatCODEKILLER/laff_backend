@@ -73,6 +73,25 @@ export class VerificationService {
     }));
   }
 
+  /** Dernière décision de l'équipe LAFF, avec son motif : sans l'identité de l'admin */
+  async getLatestReview(
+    targetType: PartnerType,
+    targetId: string,
+    userId: string,
+  ) {
+    await this.getOwned(targetType, targetId, userId);
+    const review = await this.verification.findLatestReview(
+      targetType,
+      targetId,
+    );
+    if (!review) return null;
+    return {
+      status: review.status,
+      reason: review.reason,
+      createdAt: review.createdAt,
+    };
+  }
+
   async getOwnDocumentUrl(
     targetType: PartnerType,
     targetId: string,

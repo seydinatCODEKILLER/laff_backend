@@ -38,13 +38,20 @@ export class VerificationRepository {
     });
   }
 
+  findLatestReview(targetType: PartnerType, targetId: string) {
+    return this.prisma.verificationReview.findFirst({
+      where: { targetType, targetId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   createReview(data: Prisma.VerificationReviewCreateInput) {
     return this.prisma.verificationReview.create({ data });
   }
 
   findDocumentById(targetType: PartnerType, targetId: string, id: string) {
-  return this.prisma.verificationDocument.findFirst({
-    where: { id, targetType, targetId },
-  });
-}
+    return this.prisma.verificationDocument.findFirst({
+      where: { id, targetType, targetId },
+    });
+  }
 }

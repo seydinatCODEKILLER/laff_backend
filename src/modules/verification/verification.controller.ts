@@ -42,6 +42,15 @@ export class VerificationController {
     return this.verification.findOwnDocuments(type, id, user.id);
   }
 
+  @Get('review')
+  latestReview(
+    @Param('targetType', new ParseEnumPipe(PartnerType)) type: PartnerType,
+    @Param('targetId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.verification.getLatestReview(type, id, user.id);
+  }
+
   @Get(':documentId/url')
   documentUrl(
     @Param('targetType', new ParseEnumPipe(PartnerType)) type: PartnerType,
