@@ -31,6 +31,7 @@ export class AssignmentsRepository {
       select: {
         id: true,
         createdAt: true,
+        expiresAt: true,
         delivery: {
           select: {
             reference: true,

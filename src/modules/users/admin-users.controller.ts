@@ -19,6 +19,7 @@ import {
   type AuthUser,
 } from '../auth/decorators/auth.decorators.js';
 import { UsersRepository } from './users.repository.js';
+import { ListUsersDto } from './dto/list-users.dto.js';
 
 class SetActiveDto {
   @ApiProperty()
@@ -33,12 +34,10 @@ export class AdminUsersController {
   constructor(private readonly users: UsersRepository) {}
 
   @Get()
-  async findAll(
-    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
-  ) {
-    const current = Math.max(page, 1);
-    const [items, total] = await this.users.findMany(current, 20);
-    return new Paginated(items, { page: current, limit: 20, total });
+  async findAll(@Query() query: ListUsersDto) {
+    const { page, limit, ...filters } = query;
+    const [items, total] = await this.users.findMany(page, limit, filters);
+    return new Paginated(items, { page, limit, total });
   }
 
   @Patch(':id')
