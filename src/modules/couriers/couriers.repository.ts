@@ -91,7 +91,7 @@ export class CouriersRepository {
       },
     });
   }
-  
+
   findById(id: string) {
     return this.prisma.courier.findUnique({
       where: { id },
@@ -122,5 +122,13 @@ export class CouriersRepository {
       },
     });
     return courier?._count.deliveries ?? 0;
+  }
+
+  /** Livreur restreint à une entreprise, pour son gestionnaire. */
+  findByIdAndCompany(id: string, companyId: string) {
+    return this.prisma.courier.findFirst({
+      where: { id, companyId },
+      select: { id: true, status: true, isAvailable: true },
+    });
   }
 }

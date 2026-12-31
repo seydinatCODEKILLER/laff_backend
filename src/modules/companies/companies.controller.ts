@@ -42,6 +42,14 @@ export class CompaniesController {
     return this.companies.create(user.id, body);
   }
 
+  @Get(':companyId/stats')
+  findStats(
+    @Param('companyId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.companies.getStats(id, user.id);
+  }
+
   @Get(':companyId')
   findOne(
     @Param('companyId', ParseUUIDPipe) id: string,
@@ -94,6 +102,21 @@ export class CompaniesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.companies.findCouriers(id, user.id);
+  }
+
+  @Patch(':companyId/couriers/:courierId/availability')
+  setCourierAvailability(
+    @Param('companyId', ParseUUIDPipe) id: string,
+    @Param('courierId', ParseUUIDPipe) courierId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: dto.SetCourierAvailabilityDto,
+  ) {
+    return this.companies.setCourierAvailability(
+      id,
+      user.id,
+      courierId,
+      body.isAvailable,
+    );
   }
 
   @Delete(':companyId/couriers/:courierId')

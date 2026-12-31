@@ -1,5 +1,5 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsString, Matches } from 'class-validator';
 
 const PHONE = /^\+221\d{9}$/;
 
@@ -22,4 +22,10 @@ export class InviteCourierDto {
   @ApiProperty({ example: '+221771234567' })
   @Matches(PHONE)
   phone!: string;
+}
+
+export class SetCourierAvailabilityDto {
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  isAvailable!: boolean;
 }

@@ -11,6 +11,7 @@ import { MailService } from '../src/integrations/messaging/mail.service.js';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter.js';
 import { ResponseInterceptor } from '../src/common/interceptors/response.interceptor.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ThrottlerStorage } from '@nestjs/throttler';
 
 /* ------------------------------------------------------------------ */
 /* Boîte d'envoi e-mail (MailService remplacé par un enregistreur)      */
@@ -51,6 +52,14 @@ export const mailsTo = (email: string) =>
 
 /** Démarre l'app complète avec la même configuration que main.ts
  *  (préfixe global, ValidationPipe, filtre et intercepteur). */
+/** Démarre l'app complète avec la même configuration que main.ts
+ *  (préfixe global, ValidationPipe, filtre et intercepteur).
+ *
+ *  Le stockage du limiteur de débit est neutralisé : les suites e2e
+ *  inscrivent plus de 5 comptes à la minute, ce qui dépasserait les
+ *  limites anti-abus des routes publiques (5 inscriptions/minute).
+ *  Le garde lui-même reste actif ; seule la mémoire des compteurs
+ *  est remplacée. */
 export async function createTestApp(): Promise<INestApplication<App>> {
   const moduleFixture = await Test.createTestingModule({
     imports: [AppModule],
@@ -59,6 +68,17 @@ export async function createTestApp(): Promise<INestApplication<App>> {
     .useValue({
       async send(to: string, subject: string, text: string) {
         outbox.push({ to, subject, text });
+      },
+    })
+    .overrideProvider(ThrottlerStorage)
+    .useValue({
+      async increment(_key: string, ttl: number) {
+        return {
+          totalHits: 1,
+          timeToExpire: ttl,
+          isBlocked: false,
+          timeToBlockExpire: 0,
+        };
       },
     })
     .compile();
