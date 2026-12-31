@@ -4,6 +4,8 @@ import { UsersRepository } from '../users/users.repository.js';
 import { ResetPasswordDto } from './dto/account.dto.js';
 import { OtpService } from './otp.service.js';
 import { RefreshTokensRepository } from './refresh-tokens.repository.js';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AUDIT_EVENT } from '../../common/events/audit-event.js';
 
 @Injectable()
 export class AccountService {
@@ -13,6 +15,7 @@ export class AccountService {
     private readonly users: UsersRepository,
     private readonly tokens: RefreshTokensRepository,
     private readonly otp: OtpService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async forgotPassword(email: string) {
@@ -33,6 +36,15 @@ export class AccountService {
     await this.otp.check(user.id, user.email, 'RESET_PASSWORD', code);
     await this.users.update(user.id, { passwordHash: await hash(password) });
     await this.tokens.revokeAllForUser(user.id);
+
+    this.events.emit(AUDIT_EVENT, {
+      action: 'PASSWORD_RESET',
+      actorId: user.id,
+      targetType: 'USER',
+      targetId: user.id,
+      description: 'Mot de passe réinitialisé par code e-mail',
+      metadata: { method: 'EMAIL_OTP' },
+    });
   }
 
   async sendVerification(userId: string) {

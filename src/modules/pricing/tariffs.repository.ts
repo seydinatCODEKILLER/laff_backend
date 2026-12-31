@@ -29,6 +29,7 @@ export class TariffsRepository {
       where: { zoneAId_zoneBId: { zoneAId, zoneBId } },
       create: { zoneAId, zoneBId, ...prices },
       update: prices,
+      include: { zoneA: true, zoneB: true },
     });
   }
 }

@@ -20,6 +20,7 @@ import {
 } from '../auth/decorators/auth.decorators.js';
 import { UsersRepository } from './users.repository.js';
 import { ListUsersDto } from './dto/list-users.dto.js';
+import { UsersService } from './users.service.js';
 
 class SetActiveDto {
   @ApiProperty()
@@ -31,7 +32,10 @@ class SetActiveDto {
 @Roles('ADMIN')
 @Controller('admin/users')
 export class AdminUsersController {
-  constructor(private readonly users: UsersRepository) {}
+  constructor(
+    private readonly users: UsersRepository,
+    private readonly usersService: UsersService,
+  ) {}
 
   @Get()
   async findAll(@Query() query: ListUsersDto) {
@@ -48,6 +52,6 @@ export class AdminUsersController {
   ) {
     if (id === admin.id)
       throw new BadRequestException('Action impossible sur votre compte');
-    return this.users.update(id, { isActive: dto.isActive });
+    return this.usersService.setActive(id, admin.id, dto.isActive);
   }
 }

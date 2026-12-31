@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { CloudinaryService } from '../../integrations/cloudinary/cloudinary.service.js';
 import {
+  AuditTargetType,
   DocumentType,
   PartnerType,
   VerificationStatus,
@@ -16,6 +17,23 @@ import { CouriersRepository } from '../couriers/couriers.repository.js';
 import { ShopsRepository } from '../shops/shops.repository.js';
 import { ReviewDto } from './dto/verification.dto.js';
 import { VerificationRepository } from './verification.repository.js';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AUDIT_EVENT } from '../../common/events/audit-event.js';
+
+const VERDICTS: Record<VerificationStatus, string> = {
+  APPROVED: 'approuvé',
+  REJECTED: 'rejeté',
+  SUSPENDED: 'suspendu',
+  PENDING: 'remis en attente',
+};
+
+const DOCUMENT_LABELS: Record<DocumentType, string> = {
+  ID_CARD: "pièce d'identité",
+  DRIVING_LICENSE: 'permis de conduire',
+  VEHICLE_REGISTRATION: 'carte grise du véhicule',
+  INSURANCE: 'assurance',
+  BUSINESS_REGISTRATION: 'registre du commerce',
+};
 
 @Injectable()
 export class VerificationService {
@@ -25,6 +43,7 @@ export class VerificationService {
     private readonly couriers: CouriersRepository,
     private readonly companies: CompaniesRepository,
     private readonly cloudinary: CloudinaryService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async upload(
@@ -53,6 +72,20 @@ export class VerificationService {
     });
     await this.setStatus(targetType, targetId, 'PENDING');
     if (old) await this.cloudinary.deleteDocument(old.publicId);
+    if (old && partner.status === 'APPROVED') {
+      const label = await this.verification.findPartnerLabel(
+        targetType,
+        targetId,
+      );
+      this.events.emit(AUDIT_EVENT, {
+        action: 'PARTNER_DOCUMENT_REPLACED',
+        actorId: userId,
+        targetType: targetType as AuditTargetType,
+        targetId,
+        description: `Partenaire « ${label ?? targetId} » : ${DOCUMENT_LABELS[type]} remplacée`,
+        metadata: { documentType: type },
+      });
+    }
     return { id: saved.id, type: saved.type, createdAt: saved.createdAt };
   }
 
@@ -73,7 +106,6 @@ export class VerificationService {
     }));
   }
 
-  /** Dernière décision de l'équipe LAFF, avec son motif : sans l'identité de l'admin */
   async getLatestReview(
     targetType: PartnerType,
     targetId: string,
@@ -159,12 +191,28 @@ export class VerificationService {
         throw new BadRequestException('Aucun document à valider');
     }
     await this.setStatus(targetType, targetId, dto.status);
-    return this.verification.createReview({
+    const review = await this.verification.createReview({
       targetType,
       targetId,
       adminId,
       ...dto,
     });
+    const label = await this.verification.findPartnerLabel(
+      targetType,
+      targetId,
+    );
+    this.events.emit(AUDIT_EVENT, {
+      action: 'PARTNER_REVIEWED',
+      actorId: adminId,
+      targetType: targetType as AuditTargetType,
+      targetId,
+      description: `Partenaire « ${label ?? targetId} » ${VERDICTS[dto.status]}`,
+      metadata: {
+        status: dto.status,
+        ...(dto.reason && { reason: dto.reason }),
+      },
+    });
+    return review;
   }
 
   private async getOwned(type: PartnerType, id: string, userId: string) {

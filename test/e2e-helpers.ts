@@ -24,18 +24,22 @@ export interface SentMail {
 
 export const outbox: SentMail[] = [];
 
-/** Les notifications e-mail sont émises en tâche de fond : on attend
- *  que la condition devienne vraie (polling court, timeout 2 s). */
+/** Les notifications et événements sont émis en tâche de fond :
+ *  on attend que la condition devienne vraie (polling court, timeout 2 s).
+ */
 export async function waitUntil(
-  check: () => boolean,
+  check: () => boolean | Promise<boolean>,
   timeoutMs = 2_000,
 ): Promise<boolean> {
   const start = Date.now();
-  while (!check()) {
-    if (Date.now() - start > timeoutMs) return false;
+
+  while (Date.now() - start < timeoutMs) {
+    if (await check()) return true;
+
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  return true;
+
+  return false;
 }
 
 export const mailsTo = (email: string) =>
@@ -167,6 +171,7 @@ export async function approvePartner(
 export async function resetDatabase(app: INestApplication<App>) {
   const prisma = app.get(PrismaService);
   await prisma.$transaction([
+    prisma.auditLog.deleteMany(),
     prisma.otpCode.deleteMany(),
     prisma.refreshToken.deleteMany(),
     prisma.companyInvitation.deleteMany(),

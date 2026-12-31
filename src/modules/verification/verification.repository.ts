@@ -54,4 +54,34 @@ export class VerificationRepository {
       where: { id, targetType, targetId },
     });
   }
+
+  /** Nom lisible du partenaire, pour les messages et le journal d'audit. */
+  async findPartnerLabel(
+    targetType: PartnerType,
+    targetId: string,
+  ): Promise<string | null> {
+    if (targetType === 'SHOP') {
+      const shop = await this.prisma.shop.findUnique({
+        where: { id: targetId },
+        select: { name: true },
+      });
+      return shop?.name ?? null;
+    }
+    if (targetType === 'COMPANY') {
+      const company = await this.prisma.deliveryCompany.findUnique({
+        where: { id: targetId },
+        select: { name: true },
+      });
+      return company?.name ?? null;
+    }
+    const courier = await this.prisma.courier.findUnique({
+      where: { id: targetId },
+      select: {
+        user: { select: { firstName: true, lastName: true } },
+      },
+    });
+    return courier
+      ? `${courier.user.firstName} ${courier.user.lastName}`
+      : null;
+  }
 }

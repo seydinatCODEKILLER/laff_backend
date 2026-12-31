@@ -11,6 +11,7 @@ import { DeliveryStatus } from '../../generated/prisma/client.js';
 import { CouriersRepository } from '../couriers/couriers.repository.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
 import { canTransition } from './delivery-status.js';
+import { AUDIT_EVENT } from '../../common/events/audit-event.js';
 
 @Injectable()
 export class TrackingService {
@@ -79,8 +80,17 @@ export class TrackingService {
     );
     if (to === 'DELIVERED')
       this.events.emit('delivery.delivered', { deliveryId: id });
-    if (to === 'INCIDENT')
+    if (to === 'INCIDENT') {
       this.events.emit('delivery.incident', { deliveryId: id });
+      this.events.emit(AUDIT_EVENT, {
+        action: 'DELIVERY_INCIDENT',
+        actorId: userId,
+        targetType: 'DELIVERY',
+        targetId: id,
+        description: `Incident signalé sur la livraison ${delivery.reference}`,
+        ...(note && { metadata: { note } }),
+      });
+    }
     return updated;
   }
 
@@ -118,8 +128,17 @@ export class TrackingService {
       note,
       extra,
     );
-    if (to === 'CANCELLED')
+    if (to === 'CANCELLED') {
       this.events.emit('delivery.cancelled', { deliveryId: id });
+      this.events.emit(AUDIT_EVENT, {
+        action: 'DELIVERY_CANCELLED',
+        actorId: adminId,
+        targetType: 'DELIVERY',
+        targetId: id,
+        description: `Livraison ${delivery.reference} annulée par un administrateur`,
+        ...(note && { metadata: { note } }),
+      });
+    }
     return updated;
   }
 

@@ -90,6 +90,30 @@ enum OtpPurpose {
   RESET_PASSWORD
 }
 
+enum AuditAction {
+  PARTNER_REVIEWED
+  PARTNER_DOCUMENT_REPLACED
+  USER_DEACTIVATED
+  USER_REACTIVATED
+  ZONE_CREATED
+  ZONE_UPDATED
+  TARIFF_SAVED
+  DELIVERY_CANCELLED
+  DELIVERY_INCIDENT
+  PASSWORD_RESET
+}
+
+enum AuditTargetType {
+  USER
+  SHOP
+  COURIER
+  COMPANY
+  ZONE
+  TARIFF
+  DELIVERY
+  DOCUMENT
+}
+
 model User {
   id              String    @id @default(uuid())
   phone           String    @unique
@@ -347,4 +371,21 @@ model OtpCode {
   createdAt DateTime   @default(now())
 
   @@index([userId, purpose])
+}
+
+model AuditLog {
+  id          String           @id @default(uuid())
+  action      AuditAction
+  actorId     String?
+  actorRole   Role?
+  targetType  AuditTargetType?
+  targetId    String?
+  description String
+  metadata    Json?
+  createdAt   DateTime         @default(now())
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+  @@index([actorId, createdAt])
 }

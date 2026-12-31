@@ -15,6 +15,7 @@ import { ShopsRepository } from '../shops/shops.repository.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
 import { canTransition, slotEndDate } from './delivery-status.js';
 import { CreateDeliveryDto, ListDeliveriesDto } from './dto/delivery.dto.js';
+import { AUDIT_EVENT } from '../../common/events/audit-event.js';
 
 @Injectable()
 export class DeliveriesService {
@@ -162,6 +163,14 @@ export class DeliveriesService {
       reason,
     );
     this.events.emit('delivery.cancelled', { deliveryId: id });
+    this.events.emit(AUDIT_EVENT, {
+      action: 'DELIVERY_CANCELLED',
+      actorId: userId,
+      targetType: 'DELIVERY',
+      targetId: id,
+      description: `Livraison ${delivery.reference} annulée`,
+      metadata: { reason },
+    });
     return cancelled;
   }
 }

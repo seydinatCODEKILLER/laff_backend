@@ -18,6 +18,7 @@ import { DeliveriesModule } from './modules/deliveries/deliveries.module.js';
 import { AssignmentsModule } from './modules/assignments/assignments.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { StatsModule } from './modules/stats/stats.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { StatsModule } from './modules/stats/stats.module.js';
     DeliveriesModule,
     AssignmentsModule,
     NotificationsModule,
+    AuditModule,
     StatsModule,
   ],
   controllers: [],

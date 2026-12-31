@@ -10,7 +10,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { Roles } from '../auth/decorators/auth.decorators.js';
+import {
+  CurrentUser,
+  Roles,
+  type AuthUser,
+} from '../auth/decorators/auth.decorators.js';
 import {
   CreateZoneDto,
   QuoteDto,
@@ -54,16 +58,17 @@ export class AdminPricingController {
   }
 
   @Post('zones')
-  createZone(@Body() dto: CreateZoneDto) {
-    return this.zones.create(dto);
+  createZone(@CurrentUser() admin: AuthUser, @Body() dto: CreateZoneDto) {
+    return this.zones.create(dto, admin.id);
   }
 
   @Patch('zones/:zoneId')
   updateZone(
+    @CurrentUser() admin: AuthUser,
     @Param('zoneId', ParseUUIDPipe) id: string,
     @Body() dto: UpdateZoneDto,
   ) {
-    return this.zones.update(id, dto);
+    return this.zones.update(id, dto, admin.id);
   }
 
   @Get('tariffs')
@@ -72,7 +77,7 @@ export class AdminPricingController {
   }
 
   @Put('tariffs')
-  saveTariff(@Body() dto: SaveTariffDto) {
-    return this.pricing.save(dto);
+  saveTariff(@CurrentUser() admin: AuthUser, @Body() dto: SaveTariffDto) {
+    return this.pricing.save(dto, admin.id);
   }
 }
