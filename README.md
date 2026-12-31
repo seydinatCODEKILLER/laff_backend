@@ -171,6 +171,8 @@ service métier --événement--> NotificationsListener --> NotificationsService 
 | Tarifs | `/zones`, `/pricing/quote` |
 | Vérification | `/verification/:targetType/:targetId/documents` |
 | Administration | `/admin/users`, `/admin/verification`, `/admin/zones`, `/admin/tariffs`, `/admin/deliveries`, `/admin/assignments`, `/admin/stats` |
+| Suivi destinataire | `/tracking/:token` (public, par lien de suivi) |
+| Espace client | `/clients/me/deliveries`, `/:id`, `/:id/slot` |
 
 ## Cycle d'une livraison
 

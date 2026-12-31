@@ -42,3 +42,15 @@ export const SLOT_LABEL: Record<TimeSlot, string> = {
   AFTERNOON: 'Après-midi (avant 16h)',
   EVENING: 'Soir (avant 20h)',
 };
+
+/**
+ * Statuts depuis lesquels le créneau d'une livraison économique reste
+ * modifiable : avant l'attribution d'un livreur. Le suivi public (jeton)
+ * et l'espace client authentifié appliquent la même règle — définie une
+ * seule fois ici pour éviter toute divergence.
+ */
+export const SLOT_EDITABLE_STATUSES: readonly DeliveryStatus[] = [
+  'NEW',
+  'PENDING_CONFIRMATION',
+  'CONFIRMED',
+];

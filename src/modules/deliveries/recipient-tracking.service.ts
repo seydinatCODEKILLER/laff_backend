@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DeliveriesRepository } from './deliveries.repository.js';
-import { slotEndDate } from './delivery-status.js';
+import { SLOT_EDITABLE_STATUSES, slotEndDate } from './delivery-status.js';
 import { UpdateRecipientSlotDto } from './dto/recipient.dto.js';
 
 /**
@@ -32,7 +32,7 @@ export class RecipientTrackingService {
         'Seules les livraisons planifiées (mode économique) ont un créneau modifiable',
       );
 
-    if (!['NEW', 'PENDING_CONFIRMATION', 'CONFIRMED'].includes(delivery.status))
+    if (!SLOT_EDITABLE_STATUSES.includes(delivery.status))
       throw new ConflictException(
         "Créneau modifiable uniquement avant l'attribution du livreur — contactez la boutique",
       );

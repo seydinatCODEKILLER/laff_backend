@@ -328,6 +328,7 @@ model Delivery {
   @@unique([shopId, idempotencyKey])
   @@index([shopId, createdAt])
   @@index([status])
+  @@index([recipientPhone, createdAt])
 }
 
 model DeliveryStatusHistory {

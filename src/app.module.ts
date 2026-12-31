@@ -19,6 +19,7 @@ import { AssignmentsModule } from './modules/assignments/assignments.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { StatsModule } from './modules/stats/stats.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { ClientsModule } from './modules/clients/clients.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
     VerificationModule,
     PricingModule,
     DeliveriesModule,
+    ClientsModule, 
     AssignmentsModule,
     NotificationsModule,
     AuditModule,
