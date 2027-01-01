@@ -235,6 +235,57 @@ export class ToursService {
     await this.tours.cancel(id);
   }
 
+
+  /** Tournées actives du livreur connecté : arrêts ordonnés, actionnables. */
+  findActiveForCourier(userId: string) {
+    return this.tours.findActiveForCourier(userId);
+  }
+
+  /** Tournées actives des livreurs d'une entreprise (gestionnaire vérifié). */
+  async findActiveForCompany(companyId: string, managerId: string) {
+    const company = await this.tours.findManagedCompany(companyId, managerId);
+    if (!company) throw new NotFoundException('Entreprise introuvable');
+    return this.tours.findActiveForCompany(companyId);
+  }
+
+  /**
+   * Après un changement de statut d'une livraison, met à jour sa tournée :
+   * « en cours » dès qu'un arrêt avance au-delà de l'attribution,
+   * « terminée » quand tous les arrêts ont atteint un état final
+   * (livrés ou annulés). Le statut de chaque livraison reste la seule
+   * source de vérité : celui de la tournée n'en est qu'une projection.
+   */
+  async syncTourProgress(deliveryId: string) {
+    const delivery = await this.tours.findTourIdOfDelivery(deliveryId);
+    if (!delivery?.tourId) return null;
+
+    const tour = await this.tours.findWithStops(delivery.tourId);
+    if (!tour) return null;
+
+    const statuses = tour.deliveries.map((stop) => stop.status);
+    const allSettled = statuses.every(
+      (status) => status === 'DELIVERED' || status === 'CANCELLED',
+    );
+    if (allSettled && statuses.length > 0) {
+      return this.tours.syncStatus(
+        tour.id,
+        ['PLANNED', 'IN_PROGRESS'],
+        'COMPLETED',
+      );
+    }
+    const anyMoving = statuses.some(
+      (status) =>
+        status === 'PICKED_UP' ||
+        status === 'IN_TRANSIT' ||
+        status === 'DELIVERED' ||
+        status === 'INCIDENT',
+    );
+    if (anyMoving) {
+      return this.tours.syncStatus(tour.id, ['PLANNED'], 'IN_PROGRESS');
+    }
+    return null;
+  }
+
   /* ---------------- Gardes privées ---------------- */
 
   /** Une livraison peut rejoindre une tournée : économique, confirmée, libre,
@@ -295,7 +346,7 @@ export class ToursService {
     const volume = volumeOf(stops.map((stop) => stop.parcelSize));
     if (!requiredVehicle(volume, stops.length))
       throw new BadRequestException(
-        'Aucun type de véhicule ne peut porter cette tournée (volume ou nombre d\'arrêts)',
+        "Aucun type de véhicule ne peut porter cette tournée (volume ou nombre d'arrêts)",
       );
     return metrics;
   }

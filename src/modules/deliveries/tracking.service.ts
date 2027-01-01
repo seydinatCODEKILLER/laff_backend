@@ -12,12 +12,17 @@ import { CouriersRepository } from '../couriers/couriers.repository.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
 import { canTransition } from './delivery-status.js';
 import { AUDIT_EVENT } from '../../common/events/audit-event.js';
+import { ToursRepository } from '../tours/tours.repository.js';
+import { ToursService } from '../tours/tours.service.js';
+import { TourPickupDto } from './dto/tracking.dto.js';
 
 @Injectable()
 export class TrackingService {
   constructor(
     private readonly deliveries: DeliveriesRepository,
     private readonly couriers: CouriersRepository,
+    private readonly toursRepository: ToursRepository,
+    private readonly tours: ToursService,
     private readonly config: ConfigService,
     private readonly events: EventEmitter2,
   ) {}
@@ -78,6 +83,8 @@ export class TrackingService {
       note,
       extra,
     );
+    // La livraison peut appartenir à une tournée : sa progression suit.
+    await this.tours.syncTourProgress(id);
     if (to === 'DELIVERED')
       this.events.emit('delivery.delivered', { deliveryId: id });
     if (to === 'INCIDENT') {
@@ -92,6 +99,46 @@ export class TrackingService {
       });
     }
     return updated;
+  }
+
+  /**
+   * Collecte groupée d'une tournée : le livreur récupère tous les colis
+   * restants au point de collecte. Les arrêts déjà avancés sont ignorés ;
+   * si une livraison est payée par la boutique, l'encaissement se confirme
+   * une seule fois pour l'ensemble.
+   */
+  async courierPickupTour(userId: string, tourId: string, dto: TourPickupDto) {
+    const courier = await this.couriers.findByUserId(userId);
+    if (!courier || courier.status === 'SUSPENDED')
+      throw new ForbiddenException();
+
+    const tour = await this.toursRepository.findForCourier(tourId, courier.id);
+    if (!tour) throw new NotFoundException('Tournée introuvable');
+    if (tour.status !== 'PLANNED' && tour.status !== 'IN_PROGRESS')
+      throw new ConflictException(
+        'Cette tournée ne peut plus être collectée : annulée ou terminée',
+      );
+    if (tour.deliveries.length === 0)
+      throw new ConflictException('Tous les arrêts sont déjà collectés');
+
+    const cashDue = tour.deliveries.some((stop) => stop.cashPayer === 'SHOP');
+    const totalDue = tour.deliveries
+      .filter((stop) => stop.cashPayer === 'SHOP')
+      .reduce((sum, stop) => sum + stop.price, 0);
+    if (cashDue && !dto.cashCollected) {
+      throw new BadRequestException(
+        `Confirmez l'encaissement de ${totalDue} FCFA auprès de la boutique`,
+      );
+    }
+
+    const collected = await this.toursRepository.pickupAllStops(tourId, userId);
+    // Au moins un arrêt avance : la tournée passe « en cours ».
+    await this.toursRepository.syncStatus(
+      tourId,
+      ['PLANNED', 'IN_PROGRESS'],
+      'IN_PROGRESS',
+    );
+    return { tourId, collected };
   }
 
   async adminUpdate(
@@ -128,6 +175,8 @@ export class TrackingService {
       note,
       extra,
     );
+    // Une annulation ou une reprise d'arrêt fait avancer la tournée aussi.
+    await this.tours.syncTourProgress(id);
     if (to === 'CANCELLED') {
       this.events.emit('delivery.cancelled', { deliveryId: id });
       this.events.emit(AUDIT_EVENT, {

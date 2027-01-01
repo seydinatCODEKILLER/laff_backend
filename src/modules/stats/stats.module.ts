@@ -17,7 +17,10 @@ const MAX_RANGE_DAYS = 366;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 class StatsQueryDto {
-  @ApiPropertyOptional({ example: '2026-12-01', description: 'Premier jour (UTC)' })
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Premier jour (UTC)',
+  })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsISO8601({ strict: true })
@@ -60,35 +63,60 @@ class StatsRepository {
         ? Prisma.sql`AND ${Prisma.raw(column)} >= ${range.from} AND ${Prisma.raw(column)} < ${range.until}`
         : Prisma.empty;
 
-    const [byStatus, price, couriers, companies, duration, backlog, daily] =
-      await Promise.all([
-        this.prisma.delivery.groupBy({
-          by: ['status'],
-          where: created,
-          _count: { _all: true },
-        }),
-        this.prisma.delivery.aggregate({
-          where: { status: 'DELIVERED', ...created },
-          _avg: { price: true },
-        }),
-        this.prisma.courier.count({
-          where: { status: 'APPROVED', isAvailable: true },
-        }),
-        this.prisma.deliveryCompany.count({ where: { status: 'APPROVED' } }),
-        this.prisma.$queryRaw<{ minutes: number | null }[]>`
+    const [
+      byStatus,
+      price,
+      couriers,
+      companies,
+      duration,
+      backlog,
+      daily,
+      tours,
+    ] = await Promise.all([
+      this.prisma.delivery.groupBy({
+        by: ['status'],
+        where: created,
+        _count: { _all: true },
+      }),
+      this.prisma.delivery.aggregate({
+        where: { status: 'DELIVERED', ...created },
+        _avg: { price: true },
+      }),
+      this.prisma.courier.count({
+        where: { status: 'APPROVED', isAvailable: true },
+      }),
+      this.prisma.deliveryCompany.count({ where: { status: 'APPROVED' } }),
+      this.prisma.$queryRaw<{ minutes: number | null }[]>`
           SELECT AVG(EXTRACT(EPOCH FROM (d."createdAt" - p."createdAt")) / 60)::float AS minutes
           FROM "DeliveryStatusHistory" d
           JOIN "DeliveryStatusHistory" p ON p."deliveryId" = d."deliveryId" AND p.status = 'PICKED_UP'
           WHERE d.status = 'DELIVERED' ${inRange('d."createdAt"')}`,
-        // Le travail en attente ne dépend pas de la période affichée.
-        this.prisma.delivery.groupBy({
-          by: ['status'],
-          where: { status: { in: ['CONFIRMED', 'INCIDENT'] } },
-          _count: { _all: true },
+      // Le travail en attente ne dépend pas de la période affichée.
+      this.prisma.delivery.groupBy({
+        by: ['status'],
+        where: { status: { in: ['CONFIRMED', 'INCIDENT'] } },
+        _count: { _all: true },
+      }),
+      range ? this.daily(range) : Promise.resolve<DailyRow[]>([]),
+      // Tournées (phase 2) : volume, achèvement et livraisons groupées.
+      this.prisma.$transaction([
+        this.prisma.tour.count({ where: created }),
+        this.prisma.tour.count({ where: { status: 'COMPLETED', ...created } }),
+        this.prisma.delivery.count({
+          where: { tourId: { not: null }, ...created },
         }),
-        range ? this.daily(range) : Promise.resolve<DailyRow[]>([]),
-      ]);
-    return { byStatus, price, couriers, companies, duration, backlog, daily };
+      ]),
+    ]);
+    return {
+      byStatus,
+      price,
+      couriers,
+      companies,
+      duration,
+      backlog,
+      daily,
+      tours,
+    };
   }
 
   /** Une ligne par jour de la période, même les jours sans livraison. */
@@ -139,8 +167,16 @@ class StatsController {
   @Get()
   async get(@Query() query: StatsQueryDto) {
     const range = parseRange(query);
-    const { byStatus, price, couriers, companies, duration, backlog, daily } =
-      await this.stats.collect(range);
+    const {
+      byStatus,
+      price,
+      couriers,
+      companies,
+      duration,
+      backlog,
+      daily,
+      tours,
+    } = await this.stats.collect(range);
     const counts = Object.fromEntries(
       byStatus.map((s) => [s.status, s._count._all]),
     );
@@ -150,6 +186,7 @@ class StatsController {
     const total = byStatus.reduce((sum, s) => sum + s._count._all, 0);
     const delivered = counts.DELIVERED ?? 0;
     const cancelled = counts.CANCELLED ?? 0;
+    const [tourTotal, tourCompleted, groupedDeliveries] = tours;
 
     return {
       range: range ? { from: range.fromDay, to: range.toDay } : null,
@@ -162,6 +199,13 @@ class StatsController {
       averageDeliveryMinutes: duration[0]?.minutes ?? null,
       availableCouriers: couriers,
       approvedCompanies: companies,
+      /** Tournées (phase 2) : volume, achèvement, part des livraisons groupées. */
+      tours: {
+        total: tourTotal,
+        completed: tourCompleted,
+        groupedDeliveries,
+        groupedShare: total ? groupedDeliveries / total : null,
+      },
       /** Travail en attente aujourd'hui, quelle que soit la période. */
       pending: {
         toAssign: waiting.CONFIRMED ?? 0,

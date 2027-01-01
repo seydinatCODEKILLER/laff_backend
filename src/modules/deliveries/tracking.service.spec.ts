@@ -16,9 +16,17 @@ const deliveries = {
 const couriers = { findByUserId: vi.fn() };
 const config = { getOrThrow: () => 20 };
 const events = { emit: vi.fn() };
+const toursRepository = {
+  findForCourier: vi.fn(),
+  pickupAllStops: vi.fn(),
+  syncStatus: vi.fn(),
+};
+const tours = { syncTourProgress: vi.fn() };
 const service = new TrackingService(
   deliveries as never,
   couriers as never,
+  toursRepository as never,
+  tours as never,
   config as never,
   events as never,
 );
@@ -27,6 +35,7 @@ const deliver = (data: object) =>
 
 describe('TrackingService', () => {
   beforeEach(() => {
+    tours.syncTourProgress.mockResolvedValue(null);
     vi.clearAllMocks();
     couriers.findByUserId.mockResolvedValue({ id: 'c1', status: 'APPROVED' });
     deliveries.findDetails.mockResolvedValue(delivery);

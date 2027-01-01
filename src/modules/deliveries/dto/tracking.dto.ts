@@ -49,3 +49,13 @@ export class AdminStatusDto extends IncidentDto {
   @IsIn(ADMIN)
   status!: DeliveryStatus;
 }
+
+/** Collecte groupée d'une tournée : confirmation d'encaissement éventuelle. */
+export class TourPickupDto {
+  @ApiPropertyOptional({
+    description: 'Obligatoire si une livraison de la tournée est payée par la boutique',
+  })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsBoolean()
+  cashCollected?: boolean;
+}

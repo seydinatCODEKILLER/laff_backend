@@ -6,6 +6,6 @@ import { ToursService } from './tours.service.js';
 @Module({
   controllers: [AdminToursController],
   providers: [ToursService, ToursRepository],
-  exports: [ToursRepository],
+  exports: [ToursService, ToursRepository],
 })
 export class ToursModule {}

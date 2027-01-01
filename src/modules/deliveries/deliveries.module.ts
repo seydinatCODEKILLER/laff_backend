@@ -17,9 +17,14 @@ import {
   CourierTrackingController,
 } from './tracking.controller.js';
 import { TrackingService } from './tracking.service.js';
+import {
+  CompanyToursController,
+  CourierToursController,
+} from './tour-execution.controller.js';
+import { ToursModule } from '../tours/tours.module.js';
 
 @Module({
-  imports: [ShopsModule, PricingModule, CouriersModule],
+  imports: [ShopsModule, PricingModule, CouriersModule, ToursModule],
   controllers: [
     DeliveriesController,
     AdminDeliveriesController,
@@ -27,6 +32,8 @@ import { TrackingService } from './tracking.service.js';
     AdminTrackingController,
     CourierHistoryController,
     RecipientTrackingController,
+    CourierToursController,
+    CompanyToursController,
   ],
   providers: [
     DeliveriesService,
