@@ -199,6 +199,7 @@ export async function resetDatabase(app: INestApplication<App>) {
     prisma.verificationDocument.deleteMany(),
     prisma.deliveryStatusHistory.deleteMany(),
     prisma.missionProposal.deleteMany(),
+    prisma.tour.deleteMany(),
     prisma.delivery.deleteMany(),
     prisma.pickupPoint.deleteMany(),
     prisma.shopMember.deleteMany(),

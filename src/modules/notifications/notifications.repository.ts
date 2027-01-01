@@ -44,6 +44,32 @@ export class NotificationsRepository {
     });
   }
 
+    /** Tournée avec son circuit, pour les e-mails de tournée (phase 2). */
+  findTour(tourId: string) {
+    return this.prisma.tour.findUnique({
+      where: { id: tourId },
+      select: {
+        reference: true,
+        scheduledDate: true,
+        slot: true,
+        distanceMeters: true,
+        durationMinutes: true,
+        pickupPoint: {
+          select: { address: true, shop: { select: { name: true } } },
+        },
+        deliveries: {
+          orderBy: { tourStopOrder: 'asc' },
+          select: {
+            reference: true,
+            recipientName: true,
+            dropoffAddress: true,
+            price: true,
+          },
+        },
+      },
+    });
+  }
+
   /** E-mails du propriétaire et des collaborateurs d'une boutique. */
   shopEmails(shopId: string) {
     return this.prisma.user.findMany({
@@ -94,6 +120,7 @@ export class NotificationsRepository {
         courierId: true,
         companyId: true,
         deliveryId: true,
+        tourId: true
       },
     });
   }

@@ -34,6 +34,23 @@ export interface EmailTemplate {
   html: string;
 }
 
+/** Données d'une tournée nécessaires aux e-mails (phase 2). */
+export interface TourEmailData {
+  reference: string;
+  scheduledDate: Date;
+  slot: TimeSlot;
+  pickupAddress: string;
+  shopName: string;
+  distanceMeters: number | null;
+  durationMinutes: number | null;
+  stops: {
+    reference: string;
+    recipientName: string;
+    dropoffAddress: string;
+    price: number;
+  }[];
+}
+
 /* ------------------------------------------------------------------ */
 /* Petits helpers                                                      */
 /* ------------------------------------------------------------------ */
@@ -142,6 +159,36 @@ const deliveryRows = (d: DeliveryEmailData): [string, string][] => [
   ],
   ['Prix', formatPrice(d.price)],
 ];
+
+/** Lignes d'en-tête communes aux e-mails de tournée. */
+const tourRows = (t: TourEmailData): [string, string][] => [
+  ['Référence', t.reference],
+  ['Boutique', t.shopName],
+  ['Collecte', t.pickupAddress],
+  ['Créneau', formatSlot(t.scheduledDate, t.slot)],
+  ['Arrêts', `${t.stops.length} livraisons`],
+  [
+    'Estimation',
+    `${Math.round((t.distanceMeters ?? 0) / 100) / 10} km, ${t.durationMinutes ?? '—'} min`,
+  ],
+];
+
+/** Liste des arrêts d'une tournée, dans l'ordre du circuit. */
+const tourStopsTable = (t: TourEmailData) => `
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 24px;">
+    ${t.stops
+      .map(
+        (stop, index) => `
+    <tr>
+      <td style="padding:9px 12px 9px 0;font-size:13px;color:#E8590C;width:28px;border-bottom:1px solid #f1f3f5;font-weight:bold;">${index + 1}</td>
+      <td style="padding:9px 0;font-size:13px;color:#212529;border-bottom:1px solid #f1f3f5;">
+        <strong>${esc(stop.recipientName)}</strong> — ${esc(stop.dropoffAddress)}<br>
+        <span style="color:#868e96;">${esc(stop.reference)} · ${formatPrice(stop.price)}</span>
+      </td>
+    </tr>`,
+      )
+      .join('')}
+  </table>`;
 
 /* ------------------------------------------------------------------ */
 /* Templates                                                           */
@@ -286,5 +333,80 @@ export const slotOverdue = (d: DeliveryEmailData): EmailTemplate => ({
     "Le créneau prévu est dépassé et la livraison n'est toujours pas terminée.",
     infoTable(deliveryRows(d)) +
       '<p style="margin:0;font-size:13px;color:#495057;">Vérifiez la situation et relancez si nécessaire.</p>',
+  ),
+});
+
+/** Livreur ou entreprise : proposition de tournée reçue (TTL 30 minutes). */
+export const tourProposalReceived = (
+  t: TourEmailData,
+  expiresAt: Date,
+): EmailTemplate => {
+  const time = new Intl.DateTimeFormat('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Africa/Dakar',
+  }).format(expiresAt);
+  const stopsText = t.stops
+    .map(
+      (stop, index) => `${index + 1}. ${stop.recipientName} — ${stop.dropoffAddress}`,
+    )
+    .join('\n');
+  return {
+    subject: `Proposition de tournée ${t.reference} (${t.stops.length} arrêts) — réponse avant ${time}`,
+    text: [
+      `Une tournée de ${t.stops.length} livraisons vous est proposée, à collecter chez ${t.shopName}. Elle expire dans 30 minutes : répondez vite depuis votre application.`,
+      '',
+      `- Créneau : ${formatSlot(t.scheduledDate, t.slot)}`,
+      `- Collecte : ${t.pickupAddress}`,
+      `- Estimation : ${Math.round((t.distanceMeters ?? 0) / 100) / 10} km, ${t.durationMinutes ?? '—'} min`,
+      '',
+      'Arrêts dans l\'ordre du circuit :',
+      stopsText,
+    ].join('\n'),
+    html: layout(
+      'Proposition de tournée',
+      `Une tournée de ${t.stops.length} livraisons vous est proposée. Elle expire dans 30 minutes : répondez vite depuis votre application.`,
+      infoTable(tourRows(t)) + tourStopsTable(t),
+    ),
+  };
+};
+
+/** Livreur : tournée confirmée après acceptation, avec le circuit complet. */
+export const tourAssigned = (t: TourEmailData): EmailTemplate => ({
+  subject: `Tournée confirmée : ${t.reference} (${t.stops.length} arrêts)`,
+  text: [
+    `Votre proposition a été acceptée : la tournée ${t.reference} vous est attribuée. Bonne route !`,
+    '',
+    `- Créneau : ${formatSlot(t.scheduledDate, t.slot)}`,
+    `- Collecte : ${t.pickupAddress} (${t.shopName})`,
+    `- Estimation : ${Math.round((t.distanceMeters ?? 0) / 100) / 10} km, ${t.durationMinutes ?? '—'} min`,
+    '',
+    "Arrêts dans l'ordre du circuit :",
+    t.stops
+      .map(
+        (stop, index) => `${index + 1}. ${stop.recipientName} — ${stop.dropoffAddress}`,
+      )
+      .join('\n'),
+  ].join('\n'),
+  html: layout(
+    `Tournée ${t.reference} : c'est à vous`,
+    'Votre proposition a été acceptée : la tournée vous est attribuée. Collectez tous les colis, puis suivez le circuit. Bonne route !',
+    infoTable(tourRows(t)) + tourStopsTable(t),
+  ),
+});
+
+/** Admin : une proposition de tournée a expiré sans réponse. */
+export const tourProposalExpired = (t: TourEmailData): EmailTemplate => ({
+  subject: `Proposition de tournée expirée : ${t.reference}`,
+  text: lines(
+    'La proposition de tournée a expiré sans réponse. La tournée reste en brouillon.',
+    tourRows(t),
+    "Proposez-la à un autre partenaire depuis l'interface admin.",
+  ),
+  html: layout(
+    `Proposition expirée pour la tournée ${t.reference}`,
+    'La proposition de tournée a expiré sans réponse du partenaire. La tournée reste en brouillon.',
+    infoTable(tourRows(t)) +
+      '<p style="margin:0;font-size:13px;color:#495057;">Proposez-la à un autre partenaire depuis l\'interface admin.</p>',
   ),
 });

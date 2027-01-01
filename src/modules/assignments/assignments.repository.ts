@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DeliveriesRepository } from '../deliveries/deliveries.repository.js';
@@ -26,7 +26,11 @@ export class AssignmentsRepository {
         ...where,
         status: 'PENDING',
         expiresAt: { gt: new Date() },
-        delivery: { status: 'CONFIRMED' },
+        // Livraison encore attribuable, ou tournée encore en brouillon.
+        OR: [
+          { delivery: { status: 'CONFIRMED' } },
+          { tour: { status: 'DRAFT' } },
+        ],
       },
       select: {
         id: true,
@@ -45,6 +49,26 @@ export class AssignmentsRepository {
             price: true,
             fromZone: { select: { name: true } },
             toZone: { select: { name: true } },
+          },
+        },
+        tour: {
+          select: {
+            reference: true,
+            scheduledDate: true,
+            slot: true,
+            distanceMeters: true,
+            durationMinutes: true,
+            pickupPoint: { select: { address: true, label: true } },
+            deliveries: {
+              orderBy: { tourStopOrder: 'asc' },
+              select: {
+                reference: true,
+                recipientName: true,
+                dropoffAddress: true,
+                parcelSize: true,
+                price: true,
+              },
+            },
           },
         },
       },
@@ -78,6 +102,45 @@ export class AssignmentsRepository {
         data: { status: 'ACCEPTED', respondedAt: new Date() },
       });
       await this.deliveries.assign(tx, deliveryId, courierId, userId);
+    });
+  }
+
+  /**
+   * Acceptation d'une tournée : la proposition passe à ACCEPTED, chaque
+   * livraison du circuit est attribuée au livreur dans l'ordre des arrêts,
+   * puis la tournée devient PLANNED. Tout échoue ou réussit ensemble.
+   */
+  acceptTour(id: string, tourId: string, courierId: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.missionProposal.update({
+        where: { id, status: 'PENDING', expiresAt: { gt: new Date() } },
+        data: { status: 'ACCEPTED', respondedAt: new Date() },
+      });
+      const stops = await tx.delivery.findMany({
+        where: { tourId },
+        orderBy: { tourStopOrder: 'asc' },
+        select: { id: true },
+      });
+      for (const stop of stops) {
+        await this.deliveries.assign(tx, stop.id, courierId, userId);
+      }
+      await tx.tour
+        .update({
+          where: { id: tourId, status: 'DRAFT' },
+          data: { status: 'PLANNED', courierId },
+        })
+        .catch((error: unknown) => {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2025'
+          ) {
+            throw new ConflictException(
+              "Cette tournée n'est plus disponible (modifiée ou annulée)",
+            );
+          }
+          throw error;
+        });
+      return stops.map((stop) => stop.id);
     });
   }
 }

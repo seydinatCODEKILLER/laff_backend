@@ -11,8 +11,17 @@ import {
   proposalExpired,
   proposalReceived,
   slotOverdue,
+  tourAssigned,
+  tourProposalExpired,
+  tourProposalReceived,
+  type TourEmailData,
 } from './templates.js';
 import { NotificationsRepository } from './notifications.repository.js';
+
+interface TourEvent {
+  tourId: string;
+  courierId: string;
+}
 
 interface DeliveryEvent {
   deliveryId: string;
@@ -55,13 +64,29 @@ export class NotificationsService {
     });
   }
 
-  /* Admin propose la mission : le partenaire a 30 minutes pour répondre. */
   @OnEvent('proposal.created')
   async onProposalCreated({ proposalId }: ProposalEvent) {
     await this.guard('proposal.created', async () => {
       const proposal = await this.repo.findProposal(proposalId);
-      if (!proposal || proposal.status !== 'PENDING' || !proposal.deliveryId)
+      if (!proposal || proposal.status !== 'PENDING') return;
+
+      // Tournée (phase 2) : e-mail dédié avec le circuit complet.
+      if (proposal.tourId) {
+        const tour = await this.repo.findTour(proposal.tourId);
+        if (!tour) return;
+        const email = await this.partnerEmail(
+          proposal.courierId,
+          proposal.companyId,
+        );
+        if (email)
+          await this.send(
+            email,
+            tourProposalReceived(this.tourEmailData(tour), proposal.expiresAt!),
+          );
         return;
+      }
+
+      if (!proposal.deliveryId) return;
       const delivery = await this.repo.findDelivery(proposal.deliveryId);
       if (!delivery) return;
 
@@ -84,6 +109,20 @@ export class NotificationsService {
             proposalReceived(delivery, proposal.expiresAt!),
           );
       }
+    });
+  }
+
+  /* Tournée acceptée : le livreur reçoit son circuit complet. */
+  @OnEvent('tour.assigned')
+  async onTourAssigned({ tourId, courierId }: TourEvent) {
+    await this.guard('tour.assigned', async () => {
+      const [tour, courier] = await Promise.all([
+        this.repo.findTour(tourId),
+        this.repo.courierEmail(courierId),
+      ]);
+      const email = courier?.user.email;
+      if (tour && email)
+        await this.send(email, tourAssigned(this.tourEmailData(tour)));
     });
   }
 
@@ -156,8 +195,21 @@ export class NotificationsService {
   async onProposalExpired({ proposalId }: ProposalEvent) {
     await this.guard('proposal.expired', async () => {
       const proposal = await this.repo.findProposal(proposalId);
-      if (!proposal || proposal.status !== 'EXPIRED' || !proposal.deliveryId)
+      if (!proposal || proposal.status !== 'EXPIRED') return;
+
+      // Tournée (phase 2) : la tournée reste en brouillon.
+      if (proposal.tourId) {
+        const tour = await this.repo.findTour(proposal.tourId);
+        if (!tour) return;
+        const admins = await this.repo.adminEmails();
+        await this.sendAll(
+          admins,
+          tourProposalExpired(this.tourEmailData(tour)),
+        );
         return;
+      }
+
+      if (!proposal.deliveryId) return;
       const delivery = await this.repo.findDelivery(proposal.deliveryId);
       if (!delivery) return;
       const admins = await this.repo.adminEmails();
@@ -178,6 +230,38 @@ export class NotificationsService {
   }
 
   /* ---------------------------------------------------------------- */
+
+  /** Adresse e-mail du partenaire visé par une proposition. */
+  private async partnerEmail(
+    courierId: string | null,
+    companyId: string | null,
+  ) {
+    if (courierId) {
+      const courier = await this.repo.courierEmail(courierId);
+      return courier?.user.email ?? null;
+    }
+    if (companyId) {
+      const company = await this.repo.companyManagerEmail(companyId);
+      return company?.manager.email ?? null;
+    }
+    return null;
+  }
+
+  /** Adaptation de la tournée brute vers les données d'e-mail. */
+  private tourEmailData(
+    tour: NonNullable<Awaited<ReturnType<NotificationsRepository['findTour']>>>,
+  ): TourEmailData {
+    return {
+      reference: tour.reference,
+      scheduledDate: tour.scheduledDate,
+      slot: tour.slot,
+      pickupAddress: tour.pickupPoint.address,
+      shopName: tour.pickupPoint.shop.name,
+      distanceMeters: tour.distanceMeters,
+      durationMinutes: tour.durationMinutes,
+      stops: tour.deliveries,
+    };
+  }
 
   private async guard(name: string, run: () => Promise<void>) {
     try {

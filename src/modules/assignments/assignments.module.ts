@@ -11,9 +11,10 @@ import {
 import { AssignmentsRepository } from './assignments.repository.js';
 import { AssignmentsService } from './assignments.service.js';
 import { ProposalsScheduler } from './proposals-scheduler.service.js';
+import { ToursModule } from '../tours/tours.module.js';
 
 @Module({
-  imports: [DeliveriesModule, CouriersModule, CompaniesModule],
+  imports: [DeliveriesModule, CouriersModule, CompaniesModule, ToursModule],
   controllers: [
     AdminAssignmentsController,
     CourierMissionsController,

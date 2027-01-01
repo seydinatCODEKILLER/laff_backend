@@ -31,6 +31,11 @@ export class AdminAssignmentsController {
   propose(@Body() dto: ProposeDto) {
     return this.assignments.propose(dto);
   }
+
+  @Get('tour-candidates/:tourId')
+  tourCandidates(@Param('tourId', ParseUUIDPipe) id: string) {
+    return this.assignments.tourCandidates(id);
+  }
 }
 
 @ApiBearerAuth()
@@ -116,7 +121,10 @@ export class CompanyDeliveriesController {
   constructor(private readonly assignments: AssignmentsService) {}
 
   @Get()
-  findAll(@Param('companyId', ParseUUIDPipe) companyId: string, @CurrentUser() user: AuthUser) {
+  findAll(
+    @Param('companyId', ParseUUIDPipe) companyId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.assignments.findCompanyDeliveries(companyId, user.id);
   }
 }
