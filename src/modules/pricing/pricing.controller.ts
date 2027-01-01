@@ -9,9 +9,10 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   CurrentUser,
+  Public,
   Roles,
   type AuthUser,
 } from '../auth/decorators/auth.decorators.js';
@@ -21,6 +22,7 @@ import {
   SaveTariffDto,
   UpdateZoneDto,
 } from './dto/pricing.dto.js';
+import { ReplaceZoneSlotsDto } from './dto/zone-slots.dto.js';
 import { PricingService } from './pricing.service.js';
 import { ZonesService } from './zones.service.js';
 
@@ -35,6 +37,18 @@ export class PricingController {
   @Get('zones')
   findZones() {
     return this.zones.findAll(true);
+  }
+
+  /**
+   * Créneaux proposés par une zone : public — le suivi destinataire
+   * (par lien jeton, sans session) en a besoin pour proposer les
+   * créneaux modifiables. N'expose que des horaires.
+   */
+  @Public()
+  @ApiTags('zones')
+  @Get('zones/:zoneId/slots')
+  findZoneSlots(@Param('zoneId', ParseUUIDPipe) zoneId: string) {
+    return this.zones.findOfferedSlots(zoneId);
   }
 
   @Get('pricing/quote')
@@ -69,6 +83,22 @@ export class AdminPricingController {
     @Body() dto: UpdateZoneDto,
   ) {
     return this.zones.update(id, dto, admin.id);
+  }
+
+  /** Vue de configuration : les trois créneaux, proposés ou non. */
+  @Get('zones/:zoneId/slots')
+  findZoneSlotConfig(@Param('zoneId', ParseUUIDPipe) zoneId: string) {
+    return this.zones.findSlotConfig(zoneId);
+  }
+
+  /** Remplace la configuration des créneaux de la zone. */
+  @Put('zones/:zoneId/slots')
+  saveZoneSlotConfig(
+    @CurrentUser() admin: AuthUser,
+    @Param('zoneId', ParseUUIDPipe) zoneId: string,
+    @Body() dto: ReplaceZoneSlotsDto,
+  ) {
+    return this.zones.saveSlotConfig(zoneId, dto, admin.id);
   }
 
   @Get('tariffs')

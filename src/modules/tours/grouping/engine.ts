@@ -1,4 +1,7 @@
-import { slotWindowMinutes } from '../../deliveries/delivery-status.js';
+import {
+  intersectSlotWindows,
+  slotWindowMinutes,
+} from '../../deliveries/delivery-status.js';
 import {
   requiredVehicle,
   VEHICLE_CAPACITY,
@@ -30,15 +33,30 @@ import type {
  * 3. une tournée n'est proposée qu'à partir de deux arrêts — en dessous,
  *    la livraison reste dans le flux d'attribution individuel.
  *
+ * La fenêtre d'une tournée est l'intersection des fenêtres de ses
+ * arrêts — chacun suit la configuration de créneaux de sa zone de
+ * destination (créneaux configurables par zone, phase 2 étape 5).
+ * Intersection vide : la tournée est refusée d'office, on ne promet
+ * jamais un horaire impossible.
+ *
  * Conformément au CDC (§5.6), la proximité ne suffit jamais : la
  * faisabilité est vérifiée avant chaque ajout. Volume et arrêts ne
  * peuvent que croître, donc une tournée acceptée reste réalisable.
  */
 export function groupDeliveries(
   pool: GroupableDelivery[],
-  { pickup, slot, vehicle, maxDurationMinutes }: GroupingOptions,
+  { pickup, vehicle, maxDurationMinutes }: GroupingOptions,
 ): GroupingResult {
-  const maxDuration = maxDurationMinutes ?? slotWindowMinutes(slot);
+  /**
+   * Budget temporel d'un groupe d'arrêts : intersection des fenêtres de
+   * leurs zones (null : aucun horaire ne convient à tout le monde).
+   * Une borne explicite (tests) la remplace lorsqu'elle est fournie.
+   */
+  const budgetOf = (stops: GroupableDelivery[]): number | null => {
+    if (maxDurationMinutes != null) return maxDurationMinutes;
+    const window = intersectSlotWindows(stops.map((stop) => stop.slotWindow));
+    return window ? slotWindowMinutes(window) : null;
+  };
   const maxVolume = VEHICLE_CAPACITY[vehicle];
   const maxStops = VEHICLE_MAX_STOPS[vehicle];
 
@@ -82,8 +100,11 @@ export function groupDeliveries(
           binding = 'CAPACITY';
           continue;
         }
-        const { durationMinutes } = estimateTour(pickup, trial);
-        if (durationMinutes > maxDuration) {
+        const budget = budgetOf(trial);
+        if (
+          budget == null ||
+          estimateTour(pickup, trial).durationMinutes > budget
+        ) {
           binding = 'DURATION';
           continue;
         }
@@ -113,6 +134,7 @@ function buildSuggestion(
 ): TourSuggestion {
   const volumeUnits = volumeOf(stops.map((d) => d.parcelSize));
   const { distanceMeters, durationMinutes } = estimateTour(pickup, stops);
+  const window = intersectSlotWindows(stops.map((stop) => stop.slotWindow));
   return {
     stops: stops.map((delivery, index): TourStopInfo => ({
       ...delivery,
@@ -121,6 +143,8 @@ function buildSuggestion(
     volumeUnits,
     distanceMeters,
     durationMinutes,
+    window: window!,
+    windowMinutes: window ? slotWindowMinutes(window) : 0,
     minVehicle: requiredVehicle(volumeUnits, stops.length),
   };
 }

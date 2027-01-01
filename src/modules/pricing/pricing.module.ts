@@ -11,6 +11,6 @@ import { ZonesService } from './zones.service.js';
 @Module({
   controllers: [PricingController, AdminPricingController],
   providers: [PricingService, ZonesService, ZonesRepository, TariffsRepository],
-  exports: [PricingService],
+  exports: [PricingService, ZonesService],
 })
 export class PricingModule {}

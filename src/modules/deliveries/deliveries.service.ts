@@ -13,9 +13,14 @@ import { PricingService } from '../pricing/pricing.service.js';
 import { PickupPointsRepository } from '../shops/pickup-points.repository.js';
 import { ShopsRepository } from '../shops/shops.repository.js';
 import { DeliveriesRepository } from './deliveries.repository.js';
-import { canTransition, slotEndDate } from './delivery-status.js';
+import {
+  canTransition,
+  offeredSlotWindows,
+  slotEndDate,
+} from './delivery-status.js';
 import { CreateDeliveryDto, ListDeliveriesDto } from './dto/delivery.dto.js';
 import { AUDIT_EVENT } from '../../common/events/audit-event.js';
+import { ZonesService } from '../pricing/zones.service.js';
 
 @Injectable()
 export class DeliveriesService {
@@ -24,6 +29,7 @@ export class DeliveriesService {
     private readonly shops: ShopsRepository,
     private readonly points: PickupPointsRepository,
     private readonly pricing: PricingService,
+    private readonly zoneSlots: ZonesService,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -52,8 +58,18 @@ export class DeliveriesService {
 
     const { destinationZoneId, scheduledDate, slot, ...data } = dto;
     const economy = dto.mode === 'ECONOMY';
-    if (economy && slotEndDate(scheduledDate!, slot!) <= new Date()) {
-      throw new BadRequestException('Ce créneau est déjà passé');
+    if (economy) {
+      const configs = await this.zoneSlots.configsByZone([destinationZoneId]);
+      const offered = offeredSlotWindows(configs.get(destinationZoneId)).find(
+        (entry) => entry.slot === slot,
+      );
+      if (!offered)
+        throw new BadRequestException(
+          "Ce créneau n'est pas proposé pour la zone de destination",
+        );
+      if (slotEndDate(scheduledDate!, offered.window) <= new Date()) {
+        throw new BadRequestException('Ce créneau est déjà passé');
+      }
     }
 
     const quote = await this.pricing.quote({

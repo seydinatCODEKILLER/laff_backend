@@ -75,6 +75,7 @@ export class ClientsRepository {
         mode: true,
         scheduledDate: true,
         slot: true,
+        toZoneId: true,
         price: true,
         createdAt: true,
         deliveredAt: true,

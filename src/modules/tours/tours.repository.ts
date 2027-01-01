@@ -24,6 +24,7 @@ const STOP_SELECT = {
   toZone: { select: { name: true } },
   createdAt: true,
   cashPayer: true,
+  toZoneId: true,
 } as const;
 
 /** Champs d'un arrêt pour l'exécution : tout ce qu'il faut agir dessus. */

@@ -216,6 +216,7 @@ export class DeliveriesRepository {
         dropoffAddress: true,
         fromZone: { select: { name: true } },
         toZone: { select: { name: true } },
+        toZoneId: true,
         history: {
           orderBy: { createdAt: 'asc' },
           // Les notes internes ne sont pas destinées au destinataire.
@@ -263,7 +264,13 @@ export class DeliveriesRepository {
           ],
         },
       },
-      select: { id: true, reference: true, scheduledDate: true, slot: true },
+      select: {
+        id: true,
+        reference: true,
+        scheduledDate: true,
+        slot: true,
+        toZoneId: true,
+      },
     });
   }
 

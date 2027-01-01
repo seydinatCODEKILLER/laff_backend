@@ -1,8 +1,8 @@
 import type {
   ParcelSize,
-  TimeSlot,
   VehicleType,
 } from '../../../generated/prisma/client.js';
+import type { SlotWindow } from '../../deliveries/delivery-status.js';
 
 export interface LatLng {
   latitude: number;
@@ -19,6 +19,13 @@ export interface GroupableDelivery {
   longitude: number;
   parcelSize: ParcelSize;
   createdAt: Date;
+  /**
+   * Fenêtre du créneau pour CETTE livraison, résolue depuis la
+   * configuration de sa zone de destination (repli : créneau standard).
+   * Les arrêts d'une tournée peuvent desservir des zones configurées
+   * différemment : le moteur en retient l'intersection.
+   */
+  slotWindow: SlotWindow;
 }
 
 /** Un arrêt de tournée : la livraison et sa position (1 = premier dépôt). */
@@ -31,6 +38,13 @@ export interface TourSuggestion {
   volumeUnits: number;
   distanceMeters: number;
   durationMinutes: number;
+  /**
+   * Fenêtre réellement disponible pour cette tournée : intersection des
+   * fenêtres de ses arrêts (elles partagent le créneau, pas forcément
+   * les horaires de zone).
+   */
+  window: SlotWindow;
+  windowMinutes: number;
   /** Plus petit véhicule capable de porter la tournée (volume + arrêts). */
   minVehicle: VehicleType | null;
 }
@@ -52,9 +66,11 @@ export interface GroupingResult {
 
 export interface GroupingOptions {
   pickup: LatLng;
-  slot: TimeSlot;
   /** Profil de capacité cible (la tournée doit être réalisable avec lui). */
   vehicle: VehicleType;
-  /** Durée maximale d'une tournée en minutes ; défaut : fenêtre du créneau. */
+  /**
+   * Durée maximale d'une tournée en minutes ; défaut : intersection des
+   * fenêtres de créneau des arrêts (configurées par zone de destination).
+   */
   maxDurationMinutes?: number;
 }

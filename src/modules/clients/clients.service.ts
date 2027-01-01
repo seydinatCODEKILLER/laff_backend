@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Paginated } from '../../common/responses/paginated.js';
 import {
+  offeredSlotWindows,
   SLOT_EDITABLE_STATUSES,
   slotEndDate,
 } from '../deliveries/delivery-status.js';
@@ -14,6 +15,7 @@ import {
   ListClientDeliveriesDto,
   UpdateClientSlotDto,
 } from './dto/client.dto.js';
+import { ZonesService } from '../pricing/zones.service.js';
 
 /**
  * Espace client : les livraisons adressées au numéro de téléphone du
@@ -23,8 +25,10 @@ import {
  */
 @Injectable()
 export class ClientsService {
-  constructor(private readonly clients: ClientsRepository) {}
-
+  constructor(
+    private readonly clients: ClientsRepository,
+    private readonly zoneSlots: ZonesService,
+  ) {}
   async findAll(
     userId: string,
     { page, limit, status }: ListClientDeliveriesDto,
@@ -62,7 +66,15 @@ export class ClientsService {
         "Créneau modifiable uniquement avant l'attribution du livreur — contactez la boutique",
       );
 
-    if (slotEndDate(dto.scheduledDate, dto.slot) <= new Date())
+    const configs = await this.zoneSlots.configsByZone([delivery.toZoneId]);
+    const offered = offeredSlotWindows(configs.get(delivery.toZoneId)).find(
+      (entry) => entry.slot === dto.slot,
+    );
+    if (!offered)
+      throw new BadRequestException(
+        "Ce créneau n'est pas proposé pour la zone de destination",
+      );
+    if (slotEndDate(dto.scheduledDate, offered.window) <= new Date())
       throw new BadRequestException('Ce créneau est déjà passé');
 
     return this.clients.updateSlot(id, new Date(dto.scheduledDate), dto.slot);

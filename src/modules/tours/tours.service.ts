@@ -9,6 +9,9 @@ import { Paginated } from '../../common/responses/paginated.js';
 import {
   slotWindowMinutes,
   SLOT_LABEL,
+  DEFAULT_SLOT_WINDOWS,
+  resolveSlotWindow,
+  intersectSlotWindows,
 } from '../deliveries/delivery-status.js';
 import { requiredVehicle, volumeOf } from './grouping/capacity.js';
 import { estimateTour } from './grouping/estimate.js';
@@ -21,6 +24,8 @@ import {
   ReorderTourStopsDto,
   TourSuggestionsDto,
 } from './dto/tour.dto.js';
+import { ZonesService } from '../pricing/zones.service.js';
+import { TimeSlot } from '../../generated/prisma/client.js';
 
 /** Un arrêt tel que le renvoie le repository (dont on ne garde que l'utile). */
 interface StopRow {
@@ -29,6 +34,7 @@ interface StopRow {
   latitude: number | null;
   longitude: number | null;
   parcelSize: 'SMALL' | 'MEDIUM' | 'LARGE';
+  toZoneId: string;
 }
 
 /**
@@ -42,8 +48,10 @@ interface StopRow {
  */
 @Injectable()
 export class ToursService {
-  constructor(private readonly tours: ToursRepository) {}
-
+  constructor(
+    private readonly tours: ToursRepository,
+    private readonly zoneSlots: ZonesService,
+  ) {}
   /* ---------------- Suggestions (étape 1, inchangé) ---------------- */
 
   async suggestions(dto: TourSuggestionsDto) {
@@ -61,6 +69,9 @@ export class ToursService {
       new Date(`${dto.date}T00:00:00Z`),
       dto.slot,
     );
+    const configs = await this.zoneSlots.configsByZone(
+      rows.map((row) => row.toZoneId),
+    );
     const result = groupDeliveries(
       rows.map((row) => ({
         id: row.id,
@@ -71,10 +82,10 @@ export class ToursService {
         longitude: row.longitude!,
         parcelSize: row.parcelSize,
         createdAt: row.createdAt,
+        slotWindow: resolveSlotWindow(configs.get(row.toZoneId), dto.slot),
       })),
       {
         pickup: { latitude: point.latitude, longitude: point.longitude },
-        slot: dto.slot,
         vehicle: dto.vehicle,
       },
     );
@@ -84,7 +95,7 @@ export class ToursService {
       date: dto.date,
       slot: dto.slot,
       vehicle: dto.vehicle,
-      slotWindowMinutes: slotWindowMinutes(dto.slot),
+      slotWindowMinutes: slotWindowMinutes(DEFAULT_SLOT_WINDOWS[dto.slot]),
       poolSize: rows.length,
       tours: result.tours,
       leftovers: result.leftovers,
@@ -120,7 +131,7 @@ export class ToursService {
       latitude: point.latitude,
       longitude: point.longitude,
     };
-    const metrics = this.estimateFeasible(pickup, stops, dto.slot);
+    const metrics = await this.estimateFeasible(pickup, stops, dto.slot);
 
     return this.tours.create({
       reference: `TOUR-${randomBytes(4).toString('hex').toUpperCase()}`,
@@ -186,7 +197,7 @@ export class ToursService {
       latitude: tour.pickupPoint.latitude!,
       longitude: tour.pickupPoint.longitude!,
     };
-    const metrics = this.estimateFeasible(
+    const metrics = await this.estimateFeasible(
       pickup,
       dto.deliveryIds.map((stopId) => {
         const stop = tour.deliveries.find((entry) => entry.id === stopId)!;
@@ -218,7 +229,7 @@ export class ToursService {
       latitude: tour.pickupPoint.latitude!,
       longitude: tour.pickupPoint.longitude!,
     };
-    const metrics = this.estimateFeasible(pickup, remaining, tour.slot);
+    const metrics = await this.estimateFeasible(pickup, remaining, tour.slot);
 
     return this.tours.removeStop(
       id,
@@ -234,7 +245,6 @@ export class ToursService {
     await this.getEditableTour(id);
     await this.tours.cancel(id);
   }
-
 
   /** Tournées actives du livreur connecté : arrêts ordonnés, actionnables. */
   findActiveForCourier(userId: string) {
@@ -329,8 +339,29 @@ export class ToursService {
       );
   }
 
-  /** Estime la tournée et refuse ce qui n'est pas réalisable. */
-  private estimateFeasible(pickup: LatLng, stops: StopRow[], slot: string) {
+  /**
+   * Estime la tournée et refuse ce qui n'est pas réalisable. La fenêtre
+   * disponible est l'intersection des fenêtres de créneau des arrêts —
+   * chacun suit la configuration de sa zone de destination.
+   */
+  private async estimateFeasible(
+    pickup: LatLng,
+    stops: StopRow[],
+    slot: TimeSlot,
+  ) {
+    const configs = await this.zoneSlots.configsByZone(
+      stops.map((stop) => stop.toZoneId),
+    );
+    const windows = stops.map((stop) =>
+      resolveSlotWindow(configs.get(stop.toZoneId), slot),
+    );
+    const common = intersectSlotWindows(windows);
+    if (!common)
+      throw new BadRequestException(
+        "Les zones desservies n'ont aucun créneau horaire commun",
+      );
+    const available = slotWindowMinutes(common);
+
     const metrics = estimateTour(
       pickup,
       stops.map((stop) => ({
@@ -338,10 +369,9 @@ export class ToursService {
         longitude: stop.longitude!,
       })),
     );
-    const window = slotWindowMinutes(slot as 'MORNING');
-    if (metrics.durationMinutes > window)
+    if (metrics.durationMinutes > available)
       throw new BadRequestException(
-        `La tournée ne tiendrait pas dans le créneau (${metrics.durationMinutes} min estimées pour ${window} min disponibles)`,
+        `La tournée ne tiendrait pas dans le créneau (${metrics.durationMinutes} min estimées pour ${available} min disponibles, ${common.start}–${common.end} UTC)`,
       );
     const volume = volumeOf(stops.map((stop) => stop.parcelSize));
     if (!requiredVehicle(volume, stops.length))

@@ -3,7 +3,11 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AssignmentsRepository } from './assignments.repository.js';
 import { DeliveriesRepository } from '../deliveries/deliveries.repository.js';
-import { slotEndDate } from '../deliveries/delivery-status.js';
+import {
+  resolveSlotWindow,
+  slotEndDate,
+} from '../deliveries/delivery-status.js';
+import { ZonesService } from '../pricing/zones.service.js';
 
 /**
  * Tâches planifiées du cycle de vie des missions :
@@ -18,6 +22,7 @@ export class ProposalsScheduler {
   constructor(
     private readonly assignments: AssignmentsRepository,
     private readonly deliveries: DeliveriesRepository,
+    private readonly zoneSlots: ZonesService,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -40,10 +45,17 @@ export class ProposalsScheduler {
     try {
       const now = new Date();
       const candidates = await this.deliveries.findOverdueEconomy();
+      const configs = await this.zoneSlots.configsByZone(
+        candidates.map((delivery) => delivery.toZoneId),
+      );
       for (const delivery of candidates) {
         if (!delivery.slot || !delivery.scheduledDate) continue;
         const date = delivery.scheduledDate.toISOString().slice(0, 10);
-        if (slotEndDate(date, delivery.slot) > now) continue;
+        const window = resolveSlotWindow(
+          configs.get(delivery.toZoneId),
+          delivery.slot,
+        );
+        if (slotEndDate(date, window) > now) continue;
         await this.deliveries.markSlotOverdueAlerted(delivery.id);
         this.events.emit('delivery.slot_overdue', { deliveryId: delivery.id });
       }
