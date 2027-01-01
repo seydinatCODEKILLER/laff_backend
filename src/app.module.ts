@@ -20,6 +20,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { StatsModule } from './modules/stats/stats.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { ClientsModule } from './modules/clients/clients.module.js';
+import { ToursModule } from './modules/tours/tours.module.js';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { ClientsModule } from './modules/clients/clients.module.js';
     PricingModule,
     DeliveriesModule,
     ClientsModule, 
+    ToursModule,
     AssignmentsModule,
     NotificationsModule,
     AuditModule,

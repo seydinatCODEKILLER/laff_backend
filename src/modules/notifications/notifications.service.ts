@@ -60,7 +60,8 @@ export class NotificationsService {
   async onProposalCreated({ proposalId }: ProposalEvent) {
     await this.guard('proposal.created', async () => {
       const proposal = await this.repo.findProposal(proposalId);
-      if (!proposal || proposal.status !== 'PENDING') return;
+      if (!proposal || proposal.status !== 'PENDING' || !proposal.deliveryId)
+        return;
       const delivery = await this.repo.findDelivery(proposal.deliveryId);
       if (!delivery) return;
 
@@ -155,7 +156,8 @@ export class NotificationsService {
   async onProposalExpired({ proposalId }: ProposalEvent) {
     await this.guard('proposal.expired', async () => {
       const proposal = await this.repo.findProposal(proposalId);
-      if (!proposal || proposal.status !== 'EXPIRED') return;
+      if (!proposal || proposal.status !== 'EXPIRED' || !proposal.deliveryId)
+        return;
       const delivery = await this.repo.findDelivery(proposal.deliveryId);
       if (!delivery) return;
       const admins = await this.repo.adminEmails();

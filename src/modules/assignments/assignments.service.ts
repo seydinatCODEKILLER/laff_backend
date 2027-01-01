@@ -108,6 +108,10 @@ export class AssignmentsService {
       id: proposalId,
       courierId: courier.id,
     });
+    if (!proposal.deliveryId)
+      throw new ConflictException(
+        'Proposition de tournée : acceptation à venir (phase 2)',
+      );
     await this.assignments.accept(
       proposal.id,
       proposal.deliveryId,
@@ -148,6 +152,10 @@ export class AssignmentsService {
       throw new BadRequestException('Ce livreur ne peut pas être affecté');
     }
     const proposal = await this.getProposal({ id: proposalId, companyId });
+    if (!proposal.deliveryId)
+      throw new ConflictException(
+        'Proposition de tournée : acceptation à venir (phase 2)',
+      );
     await this.assignments.accept(
       proposal.id,
       proposal.deliveryId,
